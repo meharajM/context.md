@@ -27,6 +27,11 @@ These instructions apply to the `ContextEngine` project. Follow them before and 
    - Read each `info.md` along the path to the files being changed.
    - Read sibling module or feature `info.md` files when behavior crosses boundaries.
 
+## Codebase Graph
+
+- When `graphify-out/graph.json` exists, query it first for codebase exploration and dependency/data-flow questions (`graphify query "<question>"` from `ContextEngine/`). Use `graphify path` or `graphify explain` for specific nodes, then verify important details in source.
+- After source-code changes, refresh the code graph from `ContextEngine/` with `graphify update .` and review its summary. For documentation or other non-code changes, use the Graphify skill's update flow.
+
 ## Product Behavior Source of Truth
 
 - `app-behaviour.md` is the concise, feature-by-feature behavior contract for app development and publishing across iOS and Android. Read it before changing user-visible behavior or preparing a release.
