@@ -10,6 +10,7 @@ export interface ImportDraft {
 }
 
 export interface ImportPreview {
+  noteId?: string;
   sourceKind: ImportSourceKind;
   transcript: string;
   refinedText: string;

@@ -11,6 +11,8 @@ Human-readable companion files:
 - `AGENTS.md` for project-level coding-agent rules
 - `info.md` files for directory-level architecture notes
 
+Voice-import implementation (2026-12-12): analyzed previews now carry a stable note ID so retrying an interrupted import reuses its identity. Focused store/import tests passed 80/80 and typecheck passed. Voice import remains release-gated pending picker hardening and physical iOS/Android verification.
+
 ## Current Phase
 
 Read `status.json.currentPhase` first, then open the matching phase object in `phases.json`.

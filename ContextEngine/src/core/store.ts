@@ -330,6 +330,7 @@ const resolveImportPreview = async (draft: ImportDraft, synthesisEnabled = true)
   const mergeCandidate = !selectedTopic && topicExists;
 
   return {
+    noteId: createNoteId('import'),
     sourceKind: draft.sourceKind,
     transcript,
     refinedText: synthesized.refinedText,
@@ -1441,7 +1442,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
 
       const selectedTopic = approvedTopic ?? explicitTopic ?? null;
-      const noteId = options.sharedContentId ?? createNoteId('import');
+      const noteId = options.sharedContentId ?? preview.noteId ?? createNoteId('import');
       if (options.sharedContentId) {
         const sections = await ContextManager.readContext();
         const alreadySaved = sections

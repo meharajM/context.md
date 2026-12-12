@@ -1602,8 +1602,10 @@ describe('useAppStore', () => {
       selectedTopic: 'Ideas',
     });
     const noteId = await useAppStore.getState().queueImportedThought(preview);
+    const retryId = await useAppStore.getState().queueImportedThought(preview);
 
     expect(noteId).toMatch(/^import-/);
+    expect(retryId).toBe(noteId);
     expect(ContextManager.appendThought).toHaveBeenCalledWith('Inbox', preview.transcript,
       expect.objectContaining({ noteId, sourceTranscript: preview.transcript }));
     expect((ContextManager.appendThought as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
