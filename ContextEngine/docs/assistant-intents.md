@@ -1,14 +1,20 @@
-# Assistant Intents
+# Assistant Text Capture
 
-## Current release scope — 2026-10-17
+## Current status — 2026-12-12
 
-The Android publication candidate supports typed notes, pasted/shared-text import, optional app/widget-initiated voice capture with local transcription, on-device synthesis, topic filing, ambiguous-topic clarification, Inbox fallback/retry, editing, reminders, and sharing. The iOS app supports the shared text workflows, explicit in-app voice capture, local reminders, and an iOS 17+ widget that opens the app to start capture. Android retains independent widget recording and background synthesis retries; iOS does not currently match those OS-specific behaviors. Headset triggers and assistant capture remain gated off on both platforms.
+The iOS App Intent and Android App Action/launcher shortcut save OS-delivered text to the platform's durable incoming-content outbox. The app drains that content through the shared incoming-content route, writes it to Inbox before acknowledging the outbox entry, then attempts local synthesis. A stable ID prevents duplicate notes when a drain is replayed, including concurrent attempts. Existing share entries keep their current review flow.
 
-Audio-file import, wake words, headset button triggers, assistant voice intents, and spoken summaries are **future deliverables**. Android v1 requests microphone permission only for user-initiated recording in the app or home-screen widget. Widget recording starts a foreground microphone service without opening the main app; the widget and its notification show Stop controls. Audio is transcribed locally and successful working recordings are deleted; failed/aborted audio is kept in app-private storage with its Inbox note. No assistant shortcut discovery is enabled in this release.
+This implementation is release-gated on both platforms. `RELEASE_CAPABILITIES.assistantCapture` remains false and Settings hides assistant setup until Siri/Shortcuts and Android assistant invocation plus cold-start delivery are verified on supported physical devices. Code-level outbox, routing, and persistence tests do not establish OS discovery or invocation support.
 
-The current gate is actual typed-note -> model-backed synthesis -> topic persistence on both platforms, plus durable fallback/relaunch. Unit tests or an Inbox fallback do not prove model synthesis. Physical-device QA, production signing, approved screenshots, and complete publisher/privacy/store metadata remain required before publication.
+The assistant path accepts text only. It does not open the microphone recorder, add a wake word, parse arbitrary assistant conversations, or change existing Android quick widget capture and text sharing. If local synthesis is unavailable or fails, the original text remains safely saved in Inbox.
 
-This scope supersedes older voice-MVP and headset release gates below; historical validation remains historical evidence.
+## Platform wiring
+
+- iOS `CaptureThoughtIntent` writes `SharedContentStore` entries with `sourceKind: assistant`; a native event asks the active app to drain pending content. The registered shortcut phrases interpolate the text parameter. Physical Siri/Shortcuts discoverability and cold-start behavior are unverified.
+- Android `MainActivity` saves the incoming `assistant_content` parameter through `IncomingShareOutbox`, removes the consumed intent extra, and signals the incoming-content listener. The manifest includes the App Action capability and launcher shortcut. Physical Google Assistant discovery/invocation is unverified.
+- `ImportScreen` saves assistant entries via `addThought(text, 'text', stableId)` and acknowledges only after the save resolves. Same-ID calls are serialized in the store.
+
+No exact assistant phrases or OS-level availability claims are documented until verified on supported devices.
 
 
 This describes a planned OS-level Siri/Shortcuts text capture path. Assistant capture is not enabled in the current release.

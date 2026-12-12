@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-// Both mobile platforms support on-demand voice capture; other voice integrations remain deferred.
+// Assistant text intake is implemented, but stays hidden until both platforms pass device invocation checks.
 export const RELEASE_CAPABILITIES = {
   voiceCapture: Platform.OS === 'android' || Platform.OS === 'ios',
   voiceImport: false,

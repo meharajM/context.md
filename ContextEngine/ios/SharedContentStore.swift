@@ -15,15 +15,16 @@ enum SharedContentStore {
     return directory
   }
 
-  static func save(_ text: String) throws -> [String: String] {
+  static func save(_ text: String, sourceKind: String = "share") throws -> [String: String] {
     let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !content.isEmpty else {
+    guard !content.isEmpty, sourceKind == "share" || sourceKind == "assistant" else {
       throw NSError(domain: "SharedContentStore", code: 2, userInfo: [NSLocalizedDescriptionKey: "Shared text is empty"])
     }
     let id = "shared-\(UUID().uuidString.lowercased())"
     let data = try JSONSerialization.data(withJSONObject: [
       "id": id,
       "text": content,
+      "sourceKind": sourceKind,
       "createdAt": Date().timeIntervalSince1970,
     ])
     try data.write(to: directory().appendingPathComponent("\(id).json"), options: .atomic)
@@ -46,7 +47,9 @@ enum SharedContentStore {
         let createdAt = value["createdAt"] as? TimeInterval,
         createdAt.isFinite
       else { return nil }
-      return (Date(timeIntervalSince1970: createdAt), ["id": id, "text": text])
+      let sourceKind = value["sourceKind"] as? String ?? "share"
+      guard sourceKind == "share" || sourceKind == "assistant" else { return nil }
+      return (Date(timeIntervalSince1970: createdAt), ["id": id, "text": text, "sourceKind": sourceKind])
     }.sorted { $0.0 < $1.0 }.map(\.1)
   }
 

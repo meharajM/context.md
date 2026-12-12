@@ -4,7 +4,7 @@
 
 Both platforms support typed notes, pasted-text import, optional on-demand microphone capture, local English Whisper tiny.en transcription, on-device synthesis, topic filing, ambiguous-topic clarification, Inbox fallback/retry, editing, sharing, local search, backup/restore, and opt-in automatic reminders. Android has a no-launch home widget recorder/text input and an ongoing recording notification with Stop. iOS has in-app recording and an iOS 17+ widget that opens the app for Write or Record; the app target supports iOS 15.1+.
 
-Recording starts only after an explicit user action. Android widget recording runs in a microphone foreground service without opening the main app; the launcher widget shows a live timer and Stop action, and the service notification also has Stop. iOS background audio keeps an app-started capture running while the app backgrounds; users return to the app to stop it. Its widget writes a pending capture request through the App Group and opens the app, where the shared capture flow handles it. Transcription runs locally on both platforms. Neither platform is an autonomous listener. Headset media-button/lock-screen triggers, audio-file import, wake words, assistant voice intents, and spoken summaries remain deferred.
+Recording starts only after an explicit user action. Android widget recording runs in a microphone foreground service without opening the main app; the launcher widget shows a live timer and Stop action, and the service notification also has Stop. iOS background audio keeps an app-started capture running while the app backgrounds; users return to the app to stop it. Its widget writes a pending capture request through the App Group and opens the app, where the shared capture flow handles it. Transcription runs locally on both platforms. Neither platform is an autonomous listener. Headset media-button/lock-screen triggers, audio-file import, wake words, and spoken summaries remain deferred.
 
 The current gate is E2E coverage of capture, model-backed synthesis, topic persistence, reminders, and platform-specific quick capture, plus durable fallback/relaunch and an Android widget/recording service regression. Unit tests or an Inbox fallback do not prove model synthesis or speech recognition. iOS idle background synthesis and current physical-device QA remain open. Production signing, approved current-brand screenshots, and complete publisher/privacy/store metadata remain separate publication requirements.
 
@@ -80,14 +80,16 @@ The Android v1 release does not start recording from headset media buttons or wh
 
 ## Assistant Intents
 
-### 7) Siri/Google intents and shortcuts (`Planned — future deliverable`)
+### 7) Siri/Google intents and shortcuts (`Implemented, release-gated pending device verification`)
 
 Expected behavior:
 - No custom wake word is required for this path.
-- User can invoke assistant intents like:
-  - "Hey Siri/Google, add this to my context: {content}".
-- Integration is intents/shortcuts based only.
-- App provides setup/binding guidance in settings where platform requires user action.
+- iOS includes a discoverable Capture Thought App Intent in source and opens Thought Notes for capture; actual Siri/Shortcuts availability and delivery are unverified.
+- Android includes its Capture Thought App Action capability and launcher shortcut in source. Direct MainActivity intent delivery is implemented; actual assistant invocation remains device and assistant dependent.
+- Each invocation writes text and a stable shared ID to the platform's durable incoming-content outbox before the OS action completes.
+- Thought Notes routes the item into Inbox through the normal capture queue and acknowledges it only after persistence. Missing model keeps the note in Inbox for later synthesis.
+- Existing incoming items without a source kind continue through the usual share review flow.
+- Settings setup guidance stays hidden behind the assistant release capability until physical invocation is verified. Assistant capture does not use the microphone recorder.
 
 ## Synthesis Flows
 
@@ -240,7 +242,7 @@ Run for each release candidate:
 6. Share actions open native share sheet with expected payload content.
 7. Relaunch behavior preserves context integrity and auto Inbox requeue behavior.
 8. Error indicators appear in composer, queue rows, and thread capture rows for empty/failing voice outcomes.
-9. Siri/Google intent shortcut ingestion persists content correctly.
+9. Siri/Google intent shortcut ingestion persists content correctly. Keep the release capability disabled until real assistant delivery is verified on supported physical devices.
 10. Ambiguous topic routing holds the item, presents options, and resumes into the selected topic without duplicating the Inbox source.
 11. Search finds note text, transcript, and topic matches; opening a result reaches the existing topic thread.
 12. Valid backup restore adds missing notes and skips repeats; malformed/oversized archives leave the existing library unchanged.

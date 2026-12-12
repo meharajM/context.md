@@ -255,4 +255,22 @@ describe('ImportScreen draft revisions', () => {
     expect(queueImportedThought).not.toHaveBeenCalled();
     expect(renderer.root.findAllByProps({ testID: 'import_submit_button' })).toHaveLength(0);
   });
+
+  it('saves assistant text to Inbox before acknowledging it when local AI is unavailable', async () => {
+    const assistant = { id: 'shared-3d456bcc-3491-4a35-a267-62fc4f1aef47', text: 'A dictated thought', sourceKind: 'assistant' as const };
+    const addThought = jest.fn(async () => undefined);
+    const onSharedContentSaved = jest.fn(async () => true);
+    useAppStore.setState({ selectedModelInstalled: false, liteRtEnabled: false, addThought });
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ImportScreen appReady pendingSharedContent={assistant} onSharedContentSaved={onSharedContentSaved} />,
+      );
+      await new Promise(resolve => setImmediate(resolve));
+    });
+
+    expect(addThought).toHaveBeenCalledWith(assistant.text, 'text', assistant.id);
+    expect(onSharedContentSaved).toHaveBeenCalledWith(assistant.id);
+    expect(renderer.root.findAllByProps({ testID: 'import_submit_button' })).toHaveLength(0);
+  });
 });

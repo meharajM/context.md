@@ -1,7 +1,5 @@
 import AppIntents
 
-private let voiceIntegrationsReleased = false
-
 @available(iOS 16.0, *)
 struct CaptureThoughtIntent: AppIntent {
     static var title: LocalizedStringResource = "Capture Thought"
@@ -19,19 +17,15 @@ struct CaptureThoughtIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        // Re-enable together with the shared release capability and shortcut registration.
-        guard voiceIntegrationsReleased else { return .result() }
-        UserDefaults.standard.set(content, forKey: "PendingAssistantCapture")
+        _ = try SharedContentStore.save(content, sourceKind: "assistant")
         NotificationCenter.default.post(
-            name: NSNotification.Name("AssistantCaptureRequested"),
-            object: nil,
-            userInfo: ["content": content]
+            name: NSNotification.Name("IncomingSharedContentAvailable"),
+            object: nil
         )
         return .result()
     }
 }
 
-// Future builds must also re-enable the JS/native release capability gates.
 #if CONTEXT_ENGINE_VOICE_FUTURE
 @available(iOS 16.0, *)
 struct ContextEngineShortcuts: AppShortcutsProvider {
@@ -39,8 +33,8 @@ struct ContextEngineShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: CaptureThoughtIntent(),
             phrases: [
-                "Add a thought to \(.applicationName)",
-                "Capture a thought with \(.applicationName)"
+                "Add \(\.$content) to \(.applicationName)",
+                "Capture \(\.$content) with \(.applicationName)"
             ],
             shortTitle: "Capture Thought",
             systemImageName: "mic.fill"

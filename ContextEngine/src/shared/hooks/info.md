@@ -6,7 +6,6 @@ Shared hooks for cross-cutting app behavior.
 
 - `useAppLifecycleSync.ts`: bridges React Native `AppState` changes into the Zustand store, schedules active Android model downloads when the app backgrounds, and refreshes device resource and Whisper readiness when it returns to the foreground.
 - `useBackgroundSynthesisTask.ts`: receives iOS BGProcessingTask launches and drains the durable synthesis queue through the shared task runner.
-- `useAssistantIntentCapture.ts`: listens for iOS or Android assistant shortcut payloads and forwards normalized text into the store, defensively loading the native event emitter module so simulator and Jest export shapes both work.
 - `useHeadsetTripleTapCapture.ts`: listens for `VoiceCaptureRequested` from either platform, synchronizes the separately saved headset opt-in after preference hydration, ignores late events after opt-out and routes accepted events through the existing recording state machine.
 - `useQuickCaptureRequest.ts`: handles Android widget launch and Stop events plus iOS App Group widget requests. Android Stop waits through the store's `starting` phase and calls `stopCapture()` so WAV finalization and Inbox retention remain in the existing capture flow; iOS Write/Record requests open the app and route to the shared capture UI.
 
@@ -16,4 +15,4 @@ The lifecycle hook lets the store stop wake-word detection when backgrounded and
 
 ## Release Scope
 
-Android receives app/widget capture requests and the active-recording notification Stop action. iOS reads the one-shot App Group request when launched or resumed. Both route capture through the existing JS store; iOS widget actions open the app. Headset-trigger capture remains gated, assistant-intent intake remains gated, and wake-word lifecycle actions remain disabled.
+Android receives app/widget requests plus the active-recording notification Stop action. Assistant text enters the durable incoming-share outbox; iOS assistant intents write to the App Group shared-content store and notify the shared-content listener. Both assistant paths acknowledge only after stable-ID Inbox persistence. iOS widget actions open the app. The headset hook handles a shared event contract after persisted opt-in; the platform release gate remains off pending physical accessory tests. Wake-word lifecycle actions remain disabled.

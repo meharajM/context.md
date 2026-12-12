@@ -5,7 +5,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppBackground } from './src/shared/components/AppBackground';
 import { AppShell } from './src/app/AppShell';
 import { useAppBootstrap } from './src/app/AppBootstrap';
-import { useAssistantIntentCapture } from './src/shared/hooks/useAssistantIntentCapture';
 import { useAppLifecycleSync } from './src/shared/hooks/useAppLifecycleSync';
 import { useQuickCaptureRequest } from './src/shared/hooks/useQuickCaptureRequest';
 import { useAutomaticReminders } from './src/shared/hooks/useAutomaticReminders';
@@ -20,7 +19,6 @@ function App(): React.JSX.Element {
   const quickCaptureRequests = useQuickCaptureRequest();
   const colorScheme = useColorScheme();
   useAppLifecycleSync();
-  useAssistantIntentCapture();
   useAutomaticReminders();
   useBackgroundSynthesisTask();
 

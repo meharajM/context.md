@@ -45,7 +45,7 @@ Malformed clarification flags or clarification data without a flag return raw fa
 - Native errors clear the loaded engine/conversation so a possibly corrupted LiteRT-LM state is not reused.
 - Rejections include model path, backend, max token count, and LiteRT state to support simulator crash triage.
 - GPU LiteRT-LM is rejected on iOS Simulator for the current release gate; CPU remains the supported simulator backend.
-- `EventEmitter` forwards assistant shortcut payloads to JS through the `AssistantCaptureRequested` event.
+- `EventEmitter` forwards `IncomingSharedContentAvailable` after the assistant intent saves an entry to `SharedContentStore`; JS acknowledges the entry only after Inbox persistence.
 - A compatible `previousTrackCommand` gesture emits `VoiceCaptureRequested`, matching Android and the shared JS hook. The native bridge only registers its media-command listener after explicit headset opt-in; the release capability and native release gate remain off pending physical validation.
 - The app does not publish fake Now Playing metadata or start silent playback. The microphone/background-audio permission supports only a user-started recording continuing when the app backgrounds.
 - `EventEmitter` exposes `announceGuidance(text)` for brief spoken readiness feedback from JS trigger flows.
@@ -56,7 +56,7 @@ Malformed clarification flags or clarification data without a flag return raw fa
 - Voice imports accept the supported filename extensions up to 100 MB, stream into a dedicated temporary directory, remove partial files on copy errors, and expose cleanup restricted to direct files inside that directory. JSON backup reads and writes retain their separate 10 MB cap. Selected voice copies are removed after acceptance, replacement, or explicit discard. Unexpected process exit can leave uncommitted temporary copies until system cleanup.
 - The user-facing display and launch-screen name is `Thought Notes`. The target declares background audio for an explicit recording started in the app.
 - The microphone purpose string states that recording begins only from user-started voice capture and is processed on device; export compliance is declared as non-exempt-encryption false.
-- The Objective-C bridge must not export `supportedEvents` as an extern method. React Native reads the subclass override directly, and exporting the method caused the real-device startup redbox where only `AssistantCaptureRequested` was recognized.
+- The Objective-C bridge must not export `supportedEvents` as an extern method. React Native reads the subclass override directly, and exporting the method caused a real-device startup redbox.
 - `ShortcutsSetupButton` exposes the platform-supported one-tap Shortcuts setup entry point to React Native.
 
 ## iOS v1 scope

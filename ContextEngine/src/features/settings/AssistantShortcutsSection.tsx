@@ -15,27 +15,27 @@ export function AssistantShortcutsSection() {
     <View style={styles.container}>
       <SectionHeader title="Use your voice assistant" />
       <Card variant="inset" style={styles.card}>
-        <Text style={styles.title}>{isIOS ? 'Save notes with Siri' : 'Save notes with your voice assistant'}</Text>
+        <Text style={styles.title}>Set up assistant text capture</Text>
         <Text style={styles.body}>
           {isIOS
-            ? 'Add Thought Notes to Shortcuts, then ask Siri to save a note.'
-            : 'Set up Thought Notes with your voice assistant to save spoken notes.'}
+            ? 'Add the Capture Thought shortcut, then run it with text you type or dictate. Siri and Shortcuts availability depends on your iOS version and setup.'
+            : 'Thought Notes provides an App Action and launcher shortcut. Google Assistant availability depends on your device, account, and setup.'}
         </Text>
         <View style={styles.list}>
           <Text style={styles.bullet}>
             {isIOS
-              ? '1. Open Shortcuts and add Thought Notes.'
+              ? '1. Add Capture Thought from Thought Notes.'
               : '1. Install Thought Notes from the Play Store and open it once.'}
           </Text>
           <Text style={styles.bullet}>
             {isIOS
-              ? '2. Say “Add this to my context,” then speak your note.'
-              : '2. Say “Add [your note] to my context.”'}
+              ? '2. Run the shortcut and provide the thought as text.'
+              : '2. Use the Capture Thought action if your assistant exposes it.'}
           </Text>
-          <Text style={styles.bullet}>3. Check that Thought Notes opens and your note appears in the app.</Text>
+          <Text style={styles.bullet}>3. Check that the text appears in Inbox in Thought Notes.</Text>
         </View>
         <Text style={styles.limit}>
-          Voice assistant notes are saved as text. You can also type or record notes in the app.
+          Assistant capture accepts text and does not start microphone recording. You can also type or record notes in the app.
         </Text>
         {isIOS ? <ShortcutsSetupButton style={styles.shortcutsButton} /> : null}
       </Card>

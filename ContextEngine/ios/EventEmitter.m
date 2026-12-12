@@ -11,8 +11,6 @@ RCT_EXTERN_METHOD(takePendingBackgroundSynthesisRequest:(RCTPromiseResolveBlock)
 RCT_EXTERN_METHOD(reportQueuedSynthesisResult:(BOOL)retry
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(consumePendingAssistantCapture:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(getPendingSharedContent:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(acknowledgeSharedContent:(NSString *)identifier

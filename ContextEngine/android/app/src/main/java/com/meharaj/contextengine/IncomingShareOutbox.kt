@@ -6,28 +6,29 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-internal data class IncomingSharedContentEntry(val id: String, val text: String)
+internal data class IncomingSharedContentEntry(val id: String, val text: String, val sourceKind: String = "share")
 
 internal object IncomingShareOutbox {
     private val validId = Regex("shared-[0-9a-f-]{36}")
 
     @Synchronized
-    fun save(context: Context, text: String): IncomingSharedContentEntry {
+    fun save(context: Context, text: String, sourceKind: String = "share"): IncomingSharedContentEntry {
         val content = text.trim()
         require(content.isNotEmpty())
+        require(sourceKind == "share" || sourceKind == "assistant")
         val id = "shared-${UUID.randomUUID()}"
         val directory = File(context.filesDir, "incoming-share-outbox")
         check(directory.isDirectory || directory.mkdirs()) { "Could not create shared text outbox" }
         val file = AtomicFile(File(directory, "$id.json"))
         val stream = file.startWrite()
         try {
-            stream.write(JSONObject().put("id", id).put("text", content).put("createdAt", System.currentTimeMillis()).toString().toByteArray(Charsets.UTF_8))
+            stream.write(JSONObject().put("id", id).put("text", content).put("sourceKind", sourceKind).put("createdAt", System.currentTimeMillis()).toString().toByteArray(Charsets.UTF_8))
             file.finishWrite(stream)
         } catch (error: Exception) {
             file.failWrite(stream)
             throw error
         }
-        return IncomingSharedContentEntry(id, content)
+        return IncomingSharedContentEntry(id, content, sourceKind)
     }
 
     @Synchronized
@@ -40,7 +41,11 @@ internal object IncomingShareOutbox {
                     val data = JSONObject(file.openRead().bufferedReader().use { it.readText() })
                     val id = data.getString("id")
                     require(validId.matches(id) && name == "$id.json")
-                    IncomingSharedContentEntry(id, data.getString("text").also { require(it.isNotBlank()) }) to data.getLong("createdAt")
+                    IncomingSharedContentEntry(
+                        id,
+                        data.getString("text").also { require(it.isNotBlank()) },
+                        data.optString("sourceKind", "share").also { require(it == "share" || it == "assistant") },
+                    ) to data.getLong("createdAt")
                 } catch (_: Exception) {
                     null
                 }

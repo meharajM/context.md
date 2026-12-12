@@ -43,6 +43,29 @@ class QuickTextCaptureInstrumentedTest {
         }
     }
 
+    @Test
+    fun assistantTextIntentCanBeInjectedWithoutProductionShortcutRegistration() {
+        val root = File(context.cacheDir, "assistant-outbox-test-${UUID.randomUUID()}").apply { mkdirs() }
+        val isolated = object : ContextWrapper(context) {
+            override fun getFilesDir() = root
+        }
+        val intent = Intent().putExtra(AssistantCaptureHandler.CONTENT_KEY, "  dictated thought  ")
+        var notified = 0
+        try {
+            AssistantCaptureHandler.handle(isolated, intent) { notified += 1 }
+            AssistantCaptureHandler.handle(isolated, intent) { notified += 1 }
+
+            val pending = IncomingShareOutbox.read(isolated)
+            assertEquals(1, pending.size)
+            assertEquals("dictated thought", pending.single().text)
+            assertEquals("assistant", pending.single().sourceKind)
+            assertFalse(intent.hasExtra(AssistantCaptureHandler.CONTENT_KEY))
+            assertEquals(1, notified)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test(timeout = 360_000)
     fun whisperDownloadContinuesAfterTheAppIsBackgrounded() {
         allowTestNotifications()
@@ -333,8 +356,13 @@ class QuickTextCaptureInstrumentedTest {
         try {
             val entry = IncomingShareOutbox.save(isolated, "  text shared from another app  ")
             assertEquals("text shared from another app", entry.text)
-            assertEquals(listOf(entry), IncomingShareOutbox.read(isolated))
+            assertEquals("share", entry.sourceKind)
+            val assistant = IncomingShareOutbox.save(isolated, "  dictated thought  ", "assistant")
+            assertEquals(listOf(entry, assistant), IncomingShareOutbox.read(isolated))
+            assertEquals("assistant", assistant.sourceKind)
             IncomingShareOutbox.acknowledge(isolated, entry.id)
+            assertEquals(listOf(assistant), IncomingShareOutbox.read(isolated))
+            IncomingShareOutbox.acknowledge(isolated, assistant.id)
             assertTrue(IncomingShareOutbox.read(isolated).isEmpty())
         } finally {
             root.deleteRecursively()

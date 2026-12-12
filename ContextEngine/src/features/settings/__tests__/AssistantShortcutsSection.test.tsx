@@ -15,7 +15,7 @@ describe('AssistantShortcutsSection', () => {
     expect(renderer!.root.findAllByProps({ children: 'Use your voice assistant' }).length).toBeGreaterThan(0);
     expect(
       renderer!.root.findAllByProps({
-        children: Platform.OS === 'ios' ? 'Save notes with Siri' : 'Save notes with your voice assistant',
+        children: 'Set up assistant text capture',
       }).length,
     ).toBeGreaterThan(0);
     if (Platform.OS === 'ios') {
@@ -51,10 +51,10 @@ describe('AssistantShortcutsSection', () => {
         renderer = ReactTestRenderer.create(<AssistantShortcutsSection />);
       });
 
-      expect(renderer!.root.findAllByProps({ children: 'Save notes with your voice assistant' }).length).toBeGreaterThan(0);
+      expect(renderer!.root.findAllByProps({ children: 'Set up assistant text capture' }).length).toBeGreaterThan(0);
       expect(
         renderer!.root.findAllByProps({
-          children: '2. Say “Add [your note] to my context.”',
+          children: '2. Use the Capture Thought action if your assistant exposes it.',
         }).length,
       ).toBeGreaterThan(0);
       expect(renderer!.root.findAll(node => node.props.label === 'Open Shortcuts')).toHaveLength(0);

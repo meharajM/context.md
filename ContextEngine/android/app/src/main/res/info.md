@@ -11,6 +11,6 @@ Android XML resources.
 - `values/attrs.xml`, day/night theme colors, and app styles: system-aware semantic colors exposed to React Native through theme attributes, with matching light/dark status and navigation bar icon contrast.
 - `drawable/rn_edit_text_material.xml`: React Native edit text drawable resource.
 - `xml/data_extraction_rules.xml`: denies cloud backup and device transfer for every credential- and device-protected app storage domain.
-- `xml/shortcuts.xml`: Assistant/App Actions capture capability and launcher shortcut metadata.
+- `xml/shortcuts.xml`: retained Assistant/App Actions capture and launcher shortcut definitions. The production manifest does not register them until physical assistant invocation is verified.
 
 These resources support native Android hosting, not the main React Native UI design system.

@@ -134,6 +134,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
                     pushMap(Arguments.createMap().apply {
                         putString("id", entry.id)
                         putString("text", entry.text)
+                        putString("sourceKind", entry.sourceKind)
                     })
                 }
             })
@@ -191,9 +192,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
     // Required for NativeEventEmitter compatibility on JS side
     @ReactMethod
     fun addListener(eventName: String) {
-        if (eventName == ASSISTANT_CAPTURE_EVENT) {
-            flushPendingAssistantCapture()
-        } else if (eventName == QUICK_CAPTURE_EVENT) {
+        if (eventName == QUICK_CAPTURE_EVENT) {
             synchronized(EventEmitter::class.java) { quickCaptureListenerRegistered = true }
             flushPendingQuickCaptureRequests()
         } else if (eventName == QUICK_RECORD_EVENT) {
@@ -225,16 +224,6 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
                 .emit(eventName, params)
         }
-    }
-
-    private fun flushPendingAssistantCapture() {
-        val content = synchronized(EventEmitter::class.java) {
-            pendingAssistantCapture.also { pendingAssistantCapture = null }
-        } ?: return
-
-        sendEvent(ASSISTANT_CAPTURE_EVENT, Arguments.createMap().apply {
-            putString("content", content)
-        })
     }
 
     private fun flushPendingQuickCaptureRequests() {
@@ -333,8 +322,6 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         private const val VOICE_INTEGRATIONS_RELEASED = true
         private const val HEADSET_TRIGGER_RELEASED = false
         private const val LOCK_SCREEN_CAPTURE_RELEASED = false
-        private const val ASSISTANT_CAPTURE_RELEASED = false
-        private const val ASSISTANT_CAPTURE_EVENT = "AssistantCaptureRequested"
         private const val QUICK_CAPTURE_EVENT = "QuickCaptureRequested"
         private const val QUICK_RECORD_EVENT = "QuickRecordRequested"
         private const val VOICE_CAPTURE_EVENT = "VoiceCaptureRequested"
@@ -342,7 +329,6 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         private const val INCOMING_SHARED_CONTENT_EVENT = "IncomingSharedContentAvailable"
         private const val LOCK_SCREEN_CAPTURE_DISABLED_EVENT = "LockScreenCaptureDisabled"
         private var companionEventEmitter: EventEmitter? = null
-        private var pendingAssistantCapture: String? = null
         private var pendingQuickCaptureRequests = 0
         private var quickCaptureListenerRegistered = false
         private var pendingQuickRecordRequests = 0
@@ -411,15 +397,6 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
         fun dispatchHeadsetMediaButtonEvent(event: KeyEvent): Boolean {
             val emitter = companionEventEmitter?.takeIf { it.headsetTriggerEnabled } ?: return false
             return emitter.headsetMediaButtonController.handleMediaButtonKeyEvent(event)
-        }
-
-        fun queueAssistantCapture(content: String) {
-            if (!ASSISTANT_CAPTURE_RELEASED) return
-            val emitter = synchronized(EventEmitter::class.java) {
-                pendingAssistantCapture = content
-                companionEventEmitter
-            }
-            emitter?.flushPendingAssistantCapture()
         }
 
         fun queueQuickCaptureRequest() {

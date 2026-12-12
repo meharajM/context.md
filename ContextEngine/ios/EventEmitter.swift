@@ -82,7 +82,6 @@ class EventEmitter: RCTEventEmitter {
   private let headsetTriggerReleased = false
   private let lockScreenHeadsetCaptureReleased = false
   public static var shared: EventEmitter?
-  private let assistantCaptureEventName = "AssistantCaptureRequested"
   private let headsetTripleTapEventName = "VoiceCaptureRequested"
   private var headsetTriggerEnabled = false
   private var headsetListenerInstalled = false
@@ -95,15 +94,12 @@ class EventEmitter: RCTEventEmitter {
   override init() {
     super.init()
     EventEmitter.shared = self
-    guard voiceIntegrationsReleased else { return }
-    
     NotificationCenter.default.addObserver(
       self,
-      selector: #selector(handleAssistantCaptureNotification(_:)),
-      name: NSNotification.Name("AssistantCaptureRequested"),
+      selector: #selector(handleIncomingSharedContentAvailable),
+      name: NSNotification.Name("IncomingSharedContentAvailable"),
       object: nil
     )
-
   }
 
   deinit {
@@ -114,24 +110,8 @@ class EventEmitter: RCTEventEmitter {
     UIApplication.shared.endReceivingRemoteControlEvents()
   }
 
-  @objc func handleAssistantCaptureNotification(_ notification: Notification) {
-    guard voiceIntegrationsReleased else { return }
-    let content = notification.userInfo?["content"] as? String ?? ""
-    UserDefaults.standard.removeObject(forKey: "PendingAssistantCapture")
-    self.sendEvent(withName: assistantCaptureEventName, body: ["content": content])
-  }
-
-  @objc func consumePendingAssistantCapture(
-    _ resolve: RCTPromiseResolveBlock,
-    rejecter reject: RCTPromiseRejectBlock
-  ) {
-    guard voiceIntegrationsReleased else {
-      resolve(nil)
-      return
-    }
-    let content = UserDefaults.standard.string(forKey: "PendingAssistantCapture")
-    UserDefaults.standard.removeObject(forKey: "PendingAssistantCapture")
-    resolve(content)
+  @objc private func handleIncomingSharedContentAvailable(_ notification: Notification) {
+    sendEvent(withName: "IncomingSharedContentAvailable", body: nil)
   }
 
   @objc func getPendingSharedContent(
@@ -315,7 +295,7 @@ class EventEmitter: RCTEventEmitter {
   }
 
   @objc func announceGuidance(_ text: String) {
-    guard voiceIntegrationsReleased else { return }
+    guard voiceIntegrationsReleased || headsetTriggerReleased else { return }
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return
     }
@@ -331,7 +311,7 @@ class EventEmitter: RCTEventEmitter {
   }
 
   override func supportedEvents() -> [String]! {
-    return [assistantCaptureEventName, headsetTripleTapEventName, "IncomingSharedContentAvailable", "BackgroundSynthesisRequested"]
+    return [headsetTripleTapEventName, "IncomingSharedContentAvailable", "BackgroundSynthesisRequested"]
   }
 
   override static func requiresMainQueueSetup() -> Bool {

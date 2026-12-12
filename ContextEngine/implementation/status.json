@@ -42,7 +42,7 @@
       "manual_save"
     ],
     "wakeWordScope": "no_custom_wake_word",
-    "assistantIntentScope": "deferred_current_release",
+    "assistantIntentScope": "implemented_device_verification_pending",
     "headsetTriggerScope": "deferred_current_release",
     "primarySynthesisRuntime": "LiteRT",
     "androidLiteRtNpu": "deferred",
@@ -53,7 +53,6 @@
       "ios_independent_widget_capture_and_stop_notification",
       "audio_file_import",
       "wake_word",
-      "assistant_voice_intents",
       "spoken_summaries"
     ]
   },
@@ -284,7 +283,8 @@
         "2026-05-29 assistant shortcut capture now accepts parameterized Siri/Shortcuts text payloads, normalizes content, and forwards it through the same queue path used by manual text capture.",
         "2026-05-29 settings now includes assistant shortcut setup guidance with platform limits and a settings shortcut.",
         "2026-05-29 assistant payload normalization helper, JS event bridge, settings section, docs, and tests were added for the capture path.",
-        "2026-05-29 validation passed: npm run typecheck -- --pretty false, npm test -- --runInBand src/core src/modules/ContextManager src/features/settings src/shared/hooks src/shared/utils __tests__/App.test.tsx, npm run ios -- --no-packager, and xcrun simctl launch booted com.meharaj.contextengine."
+        "2026-05-29 validation passed: npm run typecheck -- --pretty false, npm test -- --runInBand src/core src/modules/ContextManager src/features/settings src/shared/hooks src/shared/utils __tests__/App.test.tsx, npm run ios -- --no-packager, and xcrun simctl launch booted com.meharaj.contextengine.",
+        "2026-12-12 replaced volatile assistant delivery with the durable incoming-content outboxes on iOS and Android. Shared Inbox capture now acknowledges only after persistence; same-ID concurrent replays serialize at the store boundary. Focused Jest (5 suites / 92 tests), TypeScript, Android manifest/Kotlin debug and instrumented-test compilation passed. iOS simulator build could not start because this worktree has no ios/LiteRT-LM/Package.swift checkout. Siri/Google Assistant invocation and cold-start delivery remain unverified on physical devices."
       ],
       "blocker": null,
       "next": "phase-09-headset-triple-tap-trigger"

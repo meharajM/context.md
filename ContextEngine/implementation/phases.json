@@ -404,7 +404,7 @@
     "tasks": [
       "Keep voice capture user-initiated on both platforms; align iOS microphone disclosure/background audio and its iOS 17+ app-opening WidgetKit actions with the shared capture flow.",
       "Use the shared on-device reminder inference/planning on iOS with local notification scheduling, while preserving Android alarm/boot recovery behavior.",
-      "Keep headset media-button and lock-screen triggers, audio import, wake word, assistant voice, and spoken summaries deferred; align permissions/UI/docs.",
+      "Keep assistant text intake release-gated until Siri/Shortcuts and Android assistant invocation and cold-start delivery are verified on supported devices. Keep headset media-button and lock-screen triggers, audio import, wake word, and spoken summaries deferred; align permissions/UI/docs.",
       "Fix typed-capture persistence and native synthesis blockers.",
       "Run text end-to-end tests on iOS and Android with separate evidence for real inference versus raw fallback.",
       "Capture physical iPhone screens and review UI when Developer Mode and automation are available.",

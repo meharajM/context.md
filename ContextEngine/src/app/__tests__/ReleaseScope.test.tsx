@@ -7,7 +7,6 @@ import { CaptureComposerContainer } from '../../features/capture/CaptureComposer
 import { CaptureModesSection } from '../../features/settings/CaptureModesSection';
 import { ReflectionsScreen } from '../../features/reflections/ReflectionsScreen';
 import { ImportScreen } from '../../features/import/ImportScreen';
-import { useAssistantIntentCapture } from '../../shared/hooks/useAssistantIntentCapture';
 import { useHeadsetTripleTapCapture } from '../../shared/hooks/useHeadsetTripleTapCapture';
 import { useAppStore } from '../../core/store';
 import { RELEASE_CAPABILITIES } from '../../core/releaseCapabilities';
@@ -46,7 +45,6 @@ describe('platform release surfaces', () => {
   it('does not subscribe to the deferred headset event in the v1 release', async () => {
     (NativeEventEmitter as unknown as jest.Mock).mockClear();
     function Harness() {
-      useAssistantIntentCapture();
       useHeadsetTripleTapCapture();
       return null;
     }

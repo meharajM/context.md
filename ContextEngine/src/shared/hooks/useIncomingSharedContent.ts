@@ -8,6 +8,7 @@ const NativeEventEmitterClass = NativeEventEmitterModule?.default ?? NativeEvent
 export interface IncomingSharedContent {
   id: string;
   text: string;
+  sourceKind?: 'share' | 'assistant';
 }
 
 interface IncomingShareNativeModule {

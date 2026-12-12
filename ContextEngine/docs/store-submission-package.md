@@ -63,7 +63,7 @@ Google Play full description:
 >
 > Notes and recordings are stored on your device and are not sent to a cloud AI service. You can choose to share notes or export a plain JSON backup. There’s no account, advertising, or publisher analytics. An internet connection is needed to download optional on-device AI models.
 >
-> Android v1 supports typed notes and user-initiated microphone capture. Audio-file import, wake word activation, assistant voice shortcuts, and spoken summaries are not available.
+> Android v1 supports typed notes and user-initiated microphone capture. Assistant text capture plumbing is implemented for OS-delivered text, but remains hidden pending platform invocation verification. Audio-file import, wake word activation, and spoken summaries are not available.
 
 Apple keywords: notes,thoughts,offline,private,journal,ideas,context,productivity
 

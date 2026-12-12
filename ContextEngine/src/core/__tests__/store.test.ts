@@ -515,6 +515,39 @@ describe('useAppStore', () => {
     addToQueueSpy.mockRestore();
   });
 
+  it('keeps a stable assistant note id and skips an already saved assistant payload', async () => {
+    const { useAppStore } = require('../store') as typeof import('../store');
+    const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');
+    const { ProcessingQueueManager } = require('../../modules/SynthesisEngine/ProcessingQueueManager') as typeof import('../../modules/SynthesisEngine/ProcessingQueueManager');
+    const noteId = 'shared-3d456bcc-3491-4a35-a267-62fc4f1aef47';
+
+    await useAppStore.getState().addThought('A dictated thought', 'text', noteId);
+    expect(ContextManager.appendThought).toHaveBeenCalledWith(
+      'Inbox',
+      'A dictated thought',
+      expect.objectContaining({ noteId }),
+    );
+
+    jest.mocked(ContextManager.readContext).mockResolvedValueOnce([{ header: 'Inbox', content: 'A dictated thought' }]);
+    jest.mocked(ContextManager.getThoughtsFromSection).mockReturnValueOnce([
+      { id: noteId, noteId, sectionHeader: 'Inbox', text: 'A dictated thought' },
+    ]);
+    jest.mocked(ContextManager.appendThought).mockClear();
+    await useAppStore.getState().addThought('A dictated thought', 'text', noteId);
+    expect(ContextManager.appendThought).not.toHaveBeenCalled();
+
+    jest.mocked(ContextManager.readContext).mockResolvedValue([]);
+    jest.mocked(ContextManager.getThoughtsFromSection).mockReturnValue([]);
+    const queued = jest.spyOn(ProcessingQueueManager, 'addToQueue').mockReturnValue('queued-assistant');
+    await Promise.all([
+      useAppStore.getState().addThought('A second dictated thought', 'text', noteId.replace('3d456bcc', '4e567cdd')),
+      useAppStore.getState().addThought('A second dictated thought', 'text', noteId.replace('3d456bcc', '4e567cdd')),
+    ]);
+    expect(ContextManager.appendThought).toHaveBeenCalledTimes(1);
+    expect(queued).toHaveBeenCalledTimes(1);
+    queued.mockRestore();
+  });
+
   it('does not synthesize a persisted capture twice when background rehydration wins the enqueue race', async () => {
     const { useAppStore } = require('../store') as typeof import('../store');
     const { ContextManager } = require('../../modules/ContextManager') as typeof import('../../modules/ContextManager');

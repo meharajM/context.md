@@ -101,7 +101,7 @@ interface AppState {
   loadContext: () => Promise<void>;
   exportLibraryBackup: () => Promise<boolean>;
   restoreLibraryBackup: () => Promise<BackupMergeResult | null>;
-  addThought: (text: string, kind?: PendingThought['kind']) => Promise<void>;
+  addThought: (text: string, kind?: PendingThought['kind'], noteId?: string) => Promise<void>;
   analyzeImportDraft: (draft: ImportDraft) => Promise<ImportPreview>;
   queueImportedThought: (preview: ImportPreview, options?: { approvedTopic?: string | null; sharedContentId?: string }) => Promise<string>;
   autoFileSharedContent: (text: string, sharedContentId: string) => Promise<boolean>;
@@ -148,6 +148,7 @@ let queueSubscription: (() => void) | null = null;
 let queueCompletionRevision = 0;
 let queuedSynthesisSchedule: Promise<boolean> | null = null;
 const retainedAudioRetries = new Set<string>();
+const capturesByNoteId = new Map<string, Promise<void>>();
 const RETAINED_AUDIO_RETRY_DIRECTORY = `${RNFS.DocumentDirectoryPath}/setup/retained-audio-attempts`;
 const RETAINED_AUDIO_RETRY_COOLDOWN_MS = 60 * 60 * 1000;
 const BACKGROUND_QUEUE_SCHEDULED_STATUS =
@@ -1421,18 +1422,37 @@ export const useAppStore = create<AppState>((set, get) => {
       return result;
     },
 
-    addThought: async (text, kind = 'text') => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
+    addThought: async (text, kind = 'text', noteId) => {
+      const capture = async () => {
+        const trimmed = text.trim();
+        if (!trimmed) return;
 
-      const savedThought = await persistCaptureToInbox(trimmed, kind);
-      await get().loadContext();
-      await get().hydratePreferences();
-      const queuedId = ProcessingQueueManager.addToQueue(trimmed, kind, savedThought, {
-        noteId: savedThought.noteId,
-        selectedTopic: null,
+        if (noteId) {
+          const sections = await ContextManager.readContext();
+          const alreadySaved = sections.some(section => ContextManager.getThoughtsFromSection(section)
+            .some(thought => (thought.noteId ?? thought.id) === noteId));
+          if (alreadySaved) return;
+        }
+
+        const savedThought = await persistCaptureToInbox(trimmed, kind, { noteId });
+        await get().loadContext();
+        await get().hydratePreferences();
+        const queuedId = ProcessingQueueManager.addToQueue(trimmed, kind, savedThought, {
+          noteId: savedThought.noteId,
+          selectedTopic: null,
+        });
+        syncStoreToQueueState(queuedId ? 'Stored for later' : get().status);
+      };
+
+      if (!noteId) return capture();
+      const pending = capturesByNoteId.get(noteId);
+      if (pending) return pending;
+
+      const operation = capture().finally(() => {
+        if (capturesByNoteId.get(noteId) === operation) capturesByNoteId.delete(noteId);
       });
-      syncStoreToQueueState(queuedId ? 'Stored for later' : get().status);
+      capturesByNoteId.set(noteId, operation);
+      return operation;
     },
 
     analyzeImportDraft: async draft => {

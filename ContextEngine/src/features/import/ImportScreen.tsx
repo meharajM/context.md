@@ -53,6 +53,7 @@ export function ImportScreen({
   const analyzeImportDraft = useAppStore(state => state.analyzeImportDraft);
   const queueImportedThought = useAppStore(state => state.queueImportedThought);
   const autoFileSharedContent = useAppStore(state => state.autoFileSharedContent);
+  const addThought = useAppStore(state => state.addThought);
   const selectedModelInstalled = useAppStore(state => state.selectedModelInstalled);
   const selectedModelDownloading = useAppStore(state => state.selectedModelDownloading);
   const selectedModelProgress = useAppStore(state => state.selectedModelProgress);
@@ -106,6 +107,13 @@ export function ImportScreen({
     setIsSaving(true);
 
     try {
+      if (content.sourceKind === 'assistant') {
+        await addThought(content.text, 'text', content.id);
+        const acknowledged = (await onSharedContentSaved?.(content.id)) !== false;
+        if (!acknowledged) throw new Error('Your note is saved and will finish syncing when you reopen Thought Notes.');
+        return;
+      }
+
       if (!(await autoFileSharedContent(content.text, content.id))) {
         manualFallbackSharedId.current = content.id;
         setAutoFilingSharedId(null);
@@ -131,12 +139,21 @@ export function ImportScreen({
       setIsSaving(false);
       setAutoFilingSharedId(current => current === content.id ? null : current);
     }
-  }, [autoFileSharedContent, onSharedContentSaved, sharedDraftId]);
+  }, [addThought, autoFileSharedContent, onSharedContentSaved, sharedDraftId]);
 
   useEffect(() => {
-    if (!active || !appReady || !pendingSharedContent || selectedModelDownloading) return;
+    if (!active || !appReady || !pendingSharedContent) return;
     const sharedId = pendingSharedContent.id;
     if (attemptedSharedId.current === sharedId || manualFallbackSharedId.current === sharedId) return;
+    if (pendingSharedContent.sourceKind === 'assistant') {
+      if (busyRef.current) return;
+      attemptedSharedId.current = sharedId;
+      handleAutomaticSharedImport(pendingSharedContent).catch(importError => {
+        console.error('Failed to save assistant capture:', importError);
+      });
+      return;
+    }
+    if (selectedModelDownloading) return;
     if (!liteRtEnabled || !selectedModelInstalled) {
       manualFallbackSharedId.current = sharedId;
       return;
