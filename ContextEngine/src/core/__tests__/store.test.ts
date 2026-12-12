@@ -44,6 +44,7 @@ const mockLoadAppPreferences = jest.fn(async () => null as {
   selectedModelId: string;
   manualCaptureEnabled: boolean;
   pushToRecordEnabled: boolean;
+  headsetTriggerEnabled: boolean;
 } | null);
 const mockSaveAppPreferences = jest.fn(async () => undefined);
 
@@ -142,6 +143,7 @@ describe('useAppStore', () => {
       selectedModelId: 'gemma4-e2b-it',
       manualCaptureEnabled: false,
       pushToRecordEnabled: false,
+      headsetTriggerEnabled: false,
     });
 
     await useAppStore.getState().hydratePreferences();
@@ -161,6 +163,7 @@ describe('useAppStore', () => {
       selectedModelId: 'gemma3-1b-it',
       manualCaptureEnabled: false,
       pushToRecordEnabled: false,
+      headsetTriggerEnabled: false,
     });
     useAppStore.setState({ ...original, preferencesHydrated: true });
   });
@@ -182,6 +185,7 @@ describe('useAppStore', () => {
         selectedModelId: 'gemma3-1b-it',
         manualCaptureEnabled: false,
         pushToRecordEnabled: false,
+        headsetTriggerEnabled: false,
       });
     } finally {
       useAppStore.setState(original);
@@ -2526,6 +2530,7 @@ describe('useAppStore', () => {
       audioReadiness: { transcriptionReady: true, wakeWordReady: false, missingModels: [], errors: [] },
     });
 
+    await useAppStore.getState().setCaptureSetting('headsetTriggerEnabled', true);
     await useAppStore.getState().setCaptureSetting('lockScreenHeadsetTriggerEnabled', true);
     await Promise.resolve();
 

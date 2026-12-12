@@ -38,13 +38,12 @@ const announceGuidance = async (message: string) => {
 
 export function useHeadsetTripleTapCapture() {
   useEffect(() => {
-    if (RELEASE_CAPABILITIES.headsetTrigger) {
-      useAppStore.getState().hydratePreferences().then(() =>
-        setHeadsetTriggerEnabled(useAppStore.getState().headsetTriggerEnabled),
-      ).catch(error => {
-        console.error('Failed to sync headset trigger setting:', error);
-      });
-    }
+    if (!RELEASE_CAPABILITIES.headsetTrigger) return;
+    useAppStore.getState().hydratePreferences().then(() =>
+      setHeadsetTriggerEnabled(useAppStore.getState().headsetTriggerEnabled),
+    ).catch(error => {
+      console.error('Failed to sync headset trigger setting:', error);
+    });
     const headsetEventEmitter = createHeadsetEventEmitter();
     if (!headsetEventEmitter) {
       return;
