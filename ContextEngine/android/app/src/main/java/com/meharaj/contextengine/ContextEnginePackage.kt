@@ -18,6 +18,7 @@ class ContextEnginePackage : ReactPackage {
         modules.add(EventEmitter(reactContext))
         modules.add(AudioPlayerModule(reactContext))
         modules.add(VoiceFilePickerModule(reactContext))
+        modules.add(WakeWordSpotterModule(reactContext))
         return modules
     }
 

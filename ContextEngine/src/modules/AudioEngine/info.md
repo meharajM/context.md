@@ -16,7 +16,9 @@ This module abstracts speech capture and wake-word readiness.
 - Android downloads the pinned Whisper tiny.en Q5_1 model on first launch into private `files/models/` storage. Downloads use 16 MiB ranges, resume at the last complete range, and verify exact size and SHA-256 before moving the model into place.
 - Android continues a live Whisper download through WorkManager when the app backgrounds; returning to the foreground reinitializes Whisper readiness from the installed model.
 - iOS loads the bundled Whisper tiny.en model; Android downloads its pinned model into private storage on first launch. Both platforms transcribe on device, and recording stays unavailable until Whisper initializes successfully.
-- Wake-word readiness is always `false` until a real keyword-spotter model and runtime are bundled.
+- Foreground wake-word uses the pinned Sherpa-ONNX keyword-spotting runtime on both platforms and build-generated, checksum-verified model assets. Readiness checks only packaged-file presence; model load is lazy until listener arming. The release capability gate remains false pending native build and physical-device QA; see `docs/foreground-wake-word.md`.
+- While armed, 16 kHz mono PCM is sent to the on-device spotter and held only in a bounded in-memory sample timeline. The native token timestamp plus a 150 ms guard defines the saved-audio start. Only post-boundary PCM is written to the standard WAV path; a declined handoff clears PCM and removes any partial WAV/descriptor.
+- The detector callback must run the standard store durable capture path. Returning `false`, or returning without starting AudioEngine capture, cleanly disarms and releases microphone resources. Wake-triggered Whisper output strips a leading “Remember”.
 - `startRecording()` uses `AudioPcmStreamAdapter` plus `WavFileWriter` to stream microphone PCM into a temporary WAV file on both platforms.
 - Android waits for the dedicated `ActiveRecordingService` to enter foreground before opening the PCM stream. Its notification Stop action is queued through `MainActivity` and the native event bridge until JS can call the store's normal stop/finalize flow; the service ends after WAV finalization, and its bridge acknowledgement waits for `onDestroy` to remove the foreground notification before Whisper transcription. iOS uses the microphone usage disclosure and audio background mode so a user-started recording can continue when the app backgrounds; return to the app to stop it. Start, stop, and timeout failures also attempt cleanup.
 - Android 13+ asks once for notification permission when the user starts recording so the ongoing Stop action is visible. A denied choice is remembered and can be changed in Android Settings; denial does not block the microphone, and in-app Stop remains visible on every route.
@@ -38,6 +40,8 @@ This module abstracts speech capture and wake-word readiness.
 ## Agent Notes
 
 - Do not present background or lock-screen wake-word as implemented.
+- Do not mark wake-word ready by loading the model during app startup; `initializeModels()` only checks for generated model assets.
+- Do not enable the wake-word release capability without iOS/Android native builds, physical false/missed-detection tests, timestamp and first-word crop validation, and resource measurements.
 - Any audio error path must leave the store with `isRecording: false`.
 - Lazy permission request belongs in the store action before recording starts.
 - The store now distinguishes `starting`, `recording`, `stopping`, `transcribing`, and `error` capture phases.

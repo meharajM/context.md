@@ -22,6 +22,9 @@
 		7A5C1F9E2D4B3A6C8E0F1122 /* test_lm.litertlm in Resources */ = {isa = PBXBuildFile; fileRef = 7A5C1F9D2D4B3A6C8E0F1122 /* test_lm.litertlm */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A238D7A4BF51730CB6BA6B8E /* LiteRTLM in Frameworks */ = {isa = PBXBuildFile; productRef = TEMP_FA8F5C2C-661B-4DF5-A215-029F1FF2C2B0 /* LiteRTLM */; };
+		A77100000000000000000002 /* sherpa-onnx in Frameworks */ = {isa = PBXBuildFile; productRef = A77100000000000000000004 /* sherpa-onnx */; };
+		A77100000000000000000005 /* WakeWordSpotterModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77100000000000000000006 /* WakeWordSpotterModule.swift */; };
+		A77100000000000000000007 /* WakeWordSpotterModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A77100000000000000000008 /* WakeWordSpotterModule.m */; };
 		B7C1A25D1A8C4E95A1C4F881 /* VoiceFilePickerModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C1A25B1A8C4E95A1C4F881 /* VoiceFilePickerModule.swift */; };
 		B7C1A25E1A8C4E95A1C4F881 /* VoiceFilePickerModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B7C1A25C1A8C4E95A1C4F881 /* VoiceFilePickerModule.m */; };
 		A501A25D1A8C4E95A1C4F881 /* AutomaticReminderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A501A25B1A8C4E95A1C4F881 /* AutomaticReminderModule.swift */; };
@@ -60,6 +63,8 @@
 		B7C1A25C1A8C4E95A1C4F881 /* VoiceFilePickerModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = VoiceFilePickerModule.m; path = ContextEngine/VoiceFilePickerModule.m; sourceTree = "<group>"; };
 		A501A25B1A8C4E95A1C4F881 /* AutomaticReminderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AutomaticReminderModule.swift; path = ContextEngine/AutomaticReminderModule.swift; sourceTree = "<group>"; };
 		A501A25C1A8C4E95A1C4F881 /* AutomaticReminderModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AutomaticReminderModule.m; path = ContextEngine/AutomaticReminderModule.m; sourceTree = "<group>"; };
+		A77100000000000000000006 /* WakeWordSpotterModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WakeWordSpotterModule.swift; path = ContextEngine/WakeWordSpotterModule.swift; sourceTree = "<group>"; };
+		A77100000000000000000008 /* WakeWordSpotterModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = WakeWordSpotterModule.m; path = ContextEngine/WakeWordSpotterModule.m; sourceTree = "<group>"; };
 		CD361276F02382C450790922 /* LiteRTLM */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LiteRTLM; path = "LiteRT-LM"; sourceTree = "<group>"; };
 		CE1100022F10000100000001 /* CaptureThoughtIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CaptureThoughtIntent.swift; path = ContextEngine/Intents/CaptureThoughtIntent.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
@@ -78,6 +83,7 @@
 			files = (
 				0C80B921A6F3F58F76C31292 /* libPods-ContextEngine.a in Frameworks */,
 				A238D7A4BF51730CB6BA6B8E /* LiteRTLM in Frameworks */,
+				A77100000000000000000002 /* sherpa-onnx in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -105,6 +111,8 @@
 				B7C1A25C1A8C4E95A1C4F881 /* VoiceFilePickerModule.m */,
 				A501A25B1A8C4E95A1C4F881 /* AutomaticReminderModule.swift */,
 				A501A25C1A8C4E95A1C4F881 /* AutomaticReminderModule.m */,
+				A77100000000000000000006 /* WakeWordSpotterModule.swift */,
+				A77100000000000000000008 /* WakeWordSpotterModule.m */,
 				CE1100022F10000100000001 /* CaptureThoughtIntent.swift */,
 				7A5C1F9D2D4B3A6C8E0F1122 /* test_lm.litertlm */,
 				60B93B2FDC748B72EE59A24D /* Assets */,
@@ -233,6 +241,7 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				A77100000000000000000001 /* Prepare Wake Word Model Assets */,
 				202020202020202020202020 /* Embed App Extensions */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
@@ -248,6 +257,10 @@
 			productName = ContextEngine;
 			productReference = 13B07F961A680F5B00A75B9A /* ContextEngine.app */;
 			productType = "com.apple.product-type.application";
+			packageProductDependencies = (
+				A77100000000000000000004 /* sherpa-onnx */,
+				TEMP_FA8F5C2C-661B-4DF5-A215-029F1FF2C2B0 /* LiteRTLM */,
+			);
 		};
 		AAAAAAAAAAAAAAAAAAAAAAAA /* ThoughtNotesShare */ = {
 			isa = PBXNativeTarget;
@@ -305,6 +318,7 @@
 			mainGroup = 83CBB9F61A601CBA00E9B192;
 			packageReferences = (
 				5E5D6B7D6F5E4B3A9A1F2B3C /* XCLocalSwiftPackageReference "LiteRT-LM" */,
+				A77100000000000000000003 /* XCRemoteSwiftPackageReference "sherpa-onnx" */,
 			);
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
 			projectDirPath = "";
@@ -350,6 +364,27 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		A77100000000000000000001 /* Prepare Wake Word Model Assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(SRCROOT)/../scripts/prepare-wake-word-model.sh",
+				"$(SRCROOT)/../scripts/wake-word/keywords.txt",
+			);
+			name = "Prepare Wake Word Model Assets";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wakeword/encoder.onnx",
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wakeword/decoder.onnx",
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wakeword/joiner.onnx",
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wakeword/tokens.txt",
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wakeword/keywords.txt",
+				"$(BUILT_PRODUCTS_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/wakeword/NOTICE.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nsh \"${SRCROOT}/../scripts/prepare-wake-word-model.sh\" \"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\n";
+		};
 		00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -442,6 +477,8 @@
 				A501A25E1A8C4E95A1C4F881 /* AutomaticReminderModule.m in Sources */,
 				CE1100012F10000100000001 /* CaptureThoughtIntent.swift in Sources */,
 				111111111111111111111111 /* SharedContentStore.swift in Sources */,
+				A77100000000000000000005 /* WakeWordSpotterModule.swift in Sources */,
+				A77100000000000000000007 /* WakeWordSpotterModule.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -811,11 +848,27 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A77100000000000000000003 /* XCRemoteSwiftPackageReference "sherpa-onnx" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/k2-fsa/sherpa-onnx";
+			requirement = {
+				kind = exactVersion;
+				version = 2.0.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		TEMP_FA8F5C2C-661B-4DF5-A215-029F1FF2C2B0 /* LiteRTLM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5E5D6B7D6F5E4B3A9A1F2B3C /* XCLocalSwiftPackageReference "LiteRT-LM" */;
 			productName = LiteRTLM;
+		};
+		A77100000000000000000004 /* sherpa-onnx */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A77100000000000000000003 /* XCRemoteSwiftPackageReference "sherpa-onnx" */;
+			productName = "sherpa-onnx";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

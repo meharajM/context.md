@@ -108,6 +108,9 @@ android {
             abiFilters "arm64-v8a"
         }
     }
+    sourceSets {
+        main.assets.srcDir(layout.buildDirectory.dir("generated/assets"))
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -162,6 +165,11 @@ dependencies {
     // Pin the runtime so release builds resolve the same native binaries over time.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.14.0")
 
+    // Native offline wake-word spotter. Keep this pinned to the iOS SPM version.
+    implementation("com.github.k2-fsa:sherpa-onnx:v2.0.3") {
+        exclude group: "com.github.k2-fsa.sherpa-onnx", module: "sherpa-onnx-jvm"
+    }
+
     // Persist resource-blocked synthesis until Android is idle and conditions recover.
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     // AndroidX Test 1.7 uses SuspendToFutureAdapter; align WorkManager's older transitive pin.
@@ -183,6 +191,18 @@ dependencies {
     androidTestImplementation("androidx.tracing:tracing:1.2.0")
     androidTestImplementation("com.wix:detox:20.50.4")
     androidTestImplementation("androidx.work:work-testing:2.12.0")
+}
+
+def wakeWordAssets = layout.buildDirectory.dir("generated/assets")
+tasks.register("prepareWakeWordModel", Exec) {
+    inputs.file(file("../../scripts/prepare-wake-word-model.sh"))
+    inputs.file(file("../../scripts/wake-word/keywords.txt"))
+    outputs.dir(wakeWordAssets)
+    commandLine("sh", file("../../scripts/prepare-wake-word-model.sh").absolutePath,
+        wakeWordAssets.get().asFile.absolutePath)
+}
+tasks.named("preBuild").configure {
+    dependsOn("prepareWakeWordModel")
 }
 
 // Release builds are large because they contain native ML runtimes. This

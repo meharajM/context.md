@@ -6,6 +6,7 @@ Project documentation that supports implementation and validation.
 
 - `litert-evaluation.md`: LiteRT-only synthesis direction, model contract, iOS native setup, model download notes, and validation caveats.
 - `assistant-intents.md`: supported Siri/Shortcuts invocation patterns and platform limits for assistant capture.
+- `foreground-wake-word.md`: gated offline Sherpa-ONNX prototype, verified model provenance, PCM privacy, and release validation requirements.
 - `real-device-qa-skill.md`: physical iPhone QA runbook backed by the project-local real-device QA skill and script.
 - `release-credentials.md`: git-ignored release secret locations, local metadata variables, and the import/apply workflow for signing assets and policy text.
 - `publish-readiness-plan.md`: phase-11 remediation workstreams, acceptance criteria, validation gates, and publisher-owned store requirements.
@@ -19,6 +20,7 @@ Project documentation that supports implementation and validation.
 - Device readiness requirements and scheduling limitations belong in `publish-readiness-plan.md` and `app-behaviour.md`; Android uses constrained WorkManager for idle synthesis retries, while iOS still retries on launch/foreground. Inbox remains the durable source of truth on both platforms.
 - Do not document OpenAI, Ollama, or cloud synthesis paths as active.
 - Do not claim Android NPU or background wake-word is implemented.
+- Foreground wake-word code can exist while the release capability remains false; keep readiness, store activation, and product claims aligned with native/device QA evidence.
 
 ## Release scope and status
 

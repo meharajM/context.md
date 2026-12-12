@@ -24,7 +24,8 @@ export abstract class AudioEngine {
   /**
    * Starts listening for the "Remember" wake word.
    */
-  abstract startWakeWordDetection(onDetected: () => void): Promise<void>;
+  /** The callback should start the normal durable capture flow and return false if capture is declined. */
+  abstract startWakeWordDetection(onDetected: () => Promise<boolean | void>): Promise<void>;
 
   /**
    * Stops wake-word detection when the app backgrounds or the setting turns off.

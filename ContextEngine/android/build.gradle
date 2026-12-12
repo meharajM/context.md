@@ -23,6 +23,7 @@ buildscript {
 
 allprojects {
     repositories {
+        maven { url("https://jitpack.io") }
         // Detox publishes the Android instrumentation AAR inside its npm
         // package, keeping the native harness aligned with package-lock.json.
         maven { url("$rootDir/../node_modules/detox/Detox-android") }

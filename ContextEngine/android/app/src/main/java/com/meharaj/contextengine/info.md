@@ -43,6 +43,8 @@ LiteRT native operations hold one coroutine mutex through inference suspension, 
 
 `VOICE_INTEGRATIONS_RELEASED` keeps in-app audio routing and speech guidance available. `HEADSET_TRIGGER_RELEASED` and `LOCK_SCREEN_CAPTURE_RELEASED` remain false. Assistant text intake uses the incoming outbox but stays gated, with production App Action metadata removed pending device verification. Audio import and wake word remain gated. `ActiveRecordingService` continues to support the in-app JavaScript PCM stream. `WidgetVoiceCaptureService` owns only explicit widget-started PCM capture and writes the same retained-audio format used by normal crash recovery.
 
+The pinned Sherpa-ONNX keyword spotter and checksum-generated model assets are staged behind the wake-word release gate. Android copies model files into private app storage and loads them only when the foreground listener is armed. Build and physical microphone/timestamp validation are required before enabling; see `docs/foreground-wake-word.md`.
+
 `QuickTextCaptureReceiver.kt` retains its notification RemoteInput path. The widget's Write action now opens `QuickCaptureActivity`, which saves text to `QuickTextOutbox.kt` using one app-private AtomicFile per UUID before WorkManager enqueue. The existing BackgroundSynthesisModule exposes read/ack calls; acknowledgement follows durable JS Inbox persistence. Notifications hide text on the lock screen.
 
 Android text shares are written to the native outbox before the incoming Intent is cleared. If persistence fails, the Intent remains available for retry and the user sees a brief message.

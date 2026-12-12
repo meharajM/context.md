@@ -1,4 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
+import { Buffer } from 'buffer';
 import RNFS from 'react-native-fs';
 
 // @ts-ignore
@@ -24,6 +25,12 @@ import {
   normalizeLocalAudioPath,
   RETAINED_AUDIO_DIRECTORY,
 } from '../../shared/audio/retainedAudio';
+import { requestAudioPermissions, requestRecordingNotificationPermission } from '../../shared/utils/permissions';
+import { WakeWordPcmBuffer } from './WakeWordPcmBuffer';
+
+const NativeEventEmitterModule = require('react-native/Libraries/EventEmitter/NativeEventEmitter');
+const NativeEventEmitterClass = NativeEventEmitterModule?.default ?? NativeEventEmitterModule;
+const WAKE_WORD_PCM_RATE = 16000;
 
 const NON_SPEECH_SEGMENT_REGEX = /(?:\[|\()\s*(?:silence|blank(?:[_\s]+audio)?|pause|music(?:[_\s]+playing)?|sound|noise|buzzing|applause|laughter|inaudible|wind(?:\s+(?:blowing|howling))?)\s*(?:\]|\))/gi;
 const SENTENCE_SPLIT_REGEX = /(?<=[.!?])\s+/;
@@ -40,8 +47,18 @@ export class AudioEngineImpl implements AudioEngine {
   private androidRecordingServiceStarted = false;
   private pendingAudioWrites: Promise<void> = Promise.resolve();
   private wakeWordListening = false;
+  private wakeWordRequested = false;
+  private wakeWordPromoting = false;
+  private wakeWordRuntimeStarted = false;
+  private wakeWordEventSubscription: { remove: () => void } | null = null;
+  private wakeWordPcmQueue: Promise<void> = Promise.resolve();
+  private wakeWordQueuedChunks = 0;
+  private wakeWordBuffer = new WakeWordPcmBuffer(WAKE_WORD_PCM_RATE * 4);
+  private wakeWordHandoffBuffer = new WakeWordPcmBuffer(WAKE_WORD_PCM_RATE * 10);
+  private wakeWordCaptureError: ((error: string) => void) | null = null;
+  private currentCaptureWasWakeTriggered = false;
   private captureInputLabel: string | null = null;
-  private onWakeDetected: (() => void) | null = null;
+  private onWakeDetected: (() => Promise<boolean | void>) | null = null;
   private readiness: AudioReadiness = {
     transcriptionReady: false,
     wakeWordReady: false,
@@ -53,9 +70,6 @@ export class AudioEngineImpl implements AudioEngine {
     ? `${RNFS.MainBundlePath}/whisper-tiny.en.bin`
     : getWhisperModelPath();
 
-  private KWS_MODEL = Platform.OS === 'ios'
-    ? `${RNFS.MainBundlePath}/kws_model.onnx`
-    : 'kws_model.onnx';
   private readonly STOP_TIMEOUT_MS = 12000;
   private readonly TRANSCRIBE_OPTIONS = {
     language: 'en',
@@ -137,16 +151,22 @@ export class AudioEngineImpl implements AudioEngine {
       }
     }
 
-    if (Platform.OS === 'ios') {
-      const kwsExists = await RNFS.exists(this.KWS_MODEL);
-      if (!kwsExists) {
-        missingModels.push(this.KWS_MODEL);
+    let wakeWordReady = false;
+    const wakeWordSpotter = NativeModules.WakeWordSpotter;
+    if (typeof wakeWordSpotter?.isAvailable === 'function') {
+      try {
+        wakeWordReady = Boolean(await wakeWordSpotter.isAvailable());
+        if (!wakeWordReady) missingModels.push('wakeword model assets');
+      } catch {
+        missingModels.push('wakeword model assets');
       }
+    } else {
+      missingModels.push('native wake-word spotter');
     }
 
     this.readiness = {
       transcriptionReady: this.whisperContext != null,
-      wakeWordReady: false,
+      wakeWordReady,
       missingModels,
       errors,
     };
@@ -167,28 +187,310 @@ export class AudioEngineImpl implements AudioEngine {
     return this.initializeModels();
   }
 
-  async startWakeWordDetection(onDetected: () => void): Promise<void> {
+  async startWakeWordDetection(onDetected: () => Promise<boolean | void>): Promise<void> {
     if (!this.readiness.wakeWordReady || this.wakeWordListening) {
       return;
     }
+    if (this.isRecording || this.currentAudioStream) {
+      throw new Error('Microphone is already in use');
+    }
 
+    const spotter = NativeModules.WakeWordSpotter;
+    if (!spotter || typeof spotter.prepare !== 'function' ||
+      typeof spotter.start !== 'function' || typeof spotter.acceptAudio !== 'function') {
+      throw new Error('Native wake-word spotter is unavailable');
+    }
+    if (!(await requestAudioPermissions())) {
+      throw new Error('Microphone access is required for foreground wake-word detection');
+    }
     this.onWakeDetected = onDetected;
-    this.wakeWordListening = true;
-    console.log('KWS: Listening for "Remember"...');
+    this.wakeWordRequested = true;
+    this.wakeWordPromoting = false;
+    this.wakeWordBuffer.reset();
+    this.wakeWordHandoffBuffer.reset();
+    this.wakeWordPcmQueue = Promise.resolve();
+    this.wakeWordQueuedChunks = 0;
+
+    try {
+      const prepared = await spotter.prepare();
+      if (!prepared) throw new Error('Wake-word model could not be prepared');
+      if (typeof NativeEventEmitterClass !== 'function') {
+        throw new Error('Wake-word event bridge is unavailable');
+      }
+      this.wakeWordEventSubscription = new NativeEventEmitterClass(spotter)
+        .addListener('WakeWordDetected', (event: { keyword?: string; keywordEndSampleIndex?: number | null }) => {
+          void this.handleWakeWordDetected(event);
+        });
+      this.wakeWordRuntimeStarted = true;
+      await spotter.start();
+
+      const audioStream = new AudioPcmStreamAdapter();
+      this.currentAudioStream = audioStream;
+      audioStream.onData((streamData: { data: Uint8Array }) => this.handleWakeWordPcm(streamData.data));
+      audioStream.onError((error: unknown) => this.handleWakeWordStreamError(error));
+      await audioStream.initialize({
+        sampleRate: WAKE_WORD_PCM_RATE,
+        channels: 1,
+        bitsPerSample: 16,
+        audioSource: 6,
+        bufferSize: 16 * 1024,
+      });
+      this.wakeWordListening = true;
+      await audioStream.start();
+      console.log('KWS: Listening for "Remember" in the foreground.');
+    } catch (error) {
+      this.wakeWordRequested = false;
+      this.wakeWordListening = false;
+      this.wakeWordPromoting = false;
+      await this.stopWakeWordRuntime();
+      await this.releaseRecordingResources();
+      this.wakeWordBuffer.reset();
+      this.wakeWordHandoffBuffer.reset();
+      throw error;
+    }
   }
 
   async stopWakeWordDetection(): Promise<void> {
+    this.wakeWordRequested = false;
     this.onWakeDetected = null;
     this.wakeWordListening = false;
+    if (!this.isRecording) {
+      this.wakeWordPromoting = false;
+      await this.stopWakeWordRuntime();
+      await this.releaseRecordingResources();
+      this.wakeWordBuffer.reset();
+      this.wakeWordHandoffBuffer.reset();
+    }
+  }
+
+  private handleWakeWordPcm(data: Uint8Array): void {
+    const chunk = data.slice();
+    if (chunk.length === 0) return;
+
+    if (this.wakeWordListening) {
+      this.wakeWordBuffer.push(chunk);
+      if (this.wakeWordQueuedChunks >= 8) {
+        void this.failWakeWordListening(new Error('Wake-word decoder could not keep up with microphone audio'));
+        return;
+      }
+
+      const pcmBase64 = Buffer.from(chunk).toString('base64');
+      this.wakeWordQueuedChunks += 1;
+      this.wakeWordPcmQueue = this.wakeWordPcmQueue
+        .then(() => NativeModules.WakeWordSpotter.acceptAudio(pcmBase64))
+        .catch(error => this.failWakeWordListening(error))
+        .finally(() => { this.wakeWordQueuedChunks = Math.max(0, this.wakeWordQueuedChunks - 1); });
+      return;
+    }
+
+    if (this.wakeWordPromoting) {
+      this.wakeWordHandoffBuffer.push(chunk);
+      return;
+    }
+
+    if (!this.acceptingAudio || !this.currentWavWriter) return;
+    const writer = this.currentWavWriter;
+    this.pendingAudioWrites = this.pendingAudioWrites
+      .then(() => writer.appendAudioData(chunk))
+      .catch(error => this.handleWakeWordStreamError(error));
+  }
+
+  private async handleWakeWordDetected(event?: { keyword?: string; keywordEndSampleIndex?: number | null }): Promise<void> {
+    if (!this.wakeWordListening || !this.onWakeDetected) return;
+
+    this.wakeWordListening = false;
+    this.wakeWordPromoting = true;
+    this.wakeWordHandoffBuffer.reset();
+    const keywordEndSample = Number.isFinite(event?.keywordEndSampleIndex)
+      ? Number(event?.keywordEndSampleIndex)
+      : this.wakeWordBuffer.totalSamples;
+    this.wakeWordBuffer.snapshotFrom(keywordEndSample)
+      .forEach(chunk => this.wakeWordHandoffBuffer.push(chunk));
+    this.wakeWordEventSubscription?.remove();
+    this.wakeWordEventSubscription = null;
+    await this.stopWakeWordRuntime();
+
+    try {
+      const onDetected = this.onWakeDetected;
+      const accepted = await onDetected();
+      if (accepted === false || !this.isRecording || !this.acceptingAudio) {
+        await this.discardWakeWordCapture();
+      }
+    } catch (error) {
+      await this.discardWakeWordCapture();
+      console.error('[AudioEngine] Wake-word capture handoff failed:', error);
+    }
+  }
+
+  /** Clear volatile listener PCM and discard any stream if the store declines a wake event. */
+  private async discardWakeWordCapture(): Promise<void> {
+    const audioFilePath = this.currentAudioFilePath;
+    this.wakeWordRequested = false;
+    this.onWakeDetected = null;
+    this.wakeWordListening = false;
+    this.wakeWordPromoting = false;
+    this.acceptingAudio = false;
+    this.isRecording = false;
+    await this.wakeWordPcmQueue.catch(() => undefined);
+    await this.stopWakeWordRuntime();
+    await this.stopAndroidRecordingService().catch(error => {
+      console.warn('[AudioEngine] Failed to stop the Android recording service after declined wake capture:', error);
+    });
+    await this.releaseRecordingResources();
+    await this.releaseAudioInputRouting();
+    if (audioFilePath && isAppOwnedRetainedAudioPath(audioFilePath)) {
+      await this.cleanupAudioFile(audioFilePath);
+      await RNFS.unlink(`${audioFilePath}.capture.json`).catch(() => undefined);
+    }
+    await this.releaseWhisperContext();
+    this.currentAudioFilePath = null;
+    this.currentCaptureWasWakeTriggered = false;
+    this.wakeWordBuffer.reset();
+    this.wakeWordHandoffBuffer.reset();
+  }
+
+  private handleWakeWordStreamError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    this.latestError ??= message;
+    if (this.wakeWordPromoting) return;
+    if (this.isRecording) {
+      if (this.acceptingAudio) {
+        if (this.wakeWordCaptureError) this.wakeWordCaptureError(message);
+        else void this.stopRecording();
+      }
+      return;
+    }
+    void this.failWakeWordListening(error);
+  }
+
+  private async failWakeWordListening(error: unknown): Promise<void> {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('[AudioEngine] Wake-word detector stopped:', message);
+    this.wakeWordRequested = false;
+    this.wakeWordListening = false;
+    this.onWakeDetected = null;
+    this.wakeWordEventSubscription?.remove();
+    this.wakeWordEventSubscription = null;
+    await this.stopWakeWordRuntime();
+    if (!this.isRecording) await this.releaseRecordingResources();
+    this.wakeWordBuffer.reset();
+    this.wakeWordHandoffBuffer.reset();
+  }
+
+  private async stopWakeWordRuntime(): Promise<void> {
+    this.wakeWordEventSubscription?.remove();
+    this.wakeWordEventSubscription = null;
+    if (!this.wakeWordRuntimeStarted) return;
+    this.wakeWordRuntimeStarted = false;
+    try {
+      await NativeModules.WakeWordSpotter?.stop?.();
+    } catch (error) {
+      console.warn('[AudioEngine] Failed to stop the native wake-word spotter:', error);
+    }
+  }
+
+  private async promoteWakeWordCapture(
+    onCaptureError?: (error: string) => void,
+    wakeWordTriggered = true,
+  ): Promise<void> {
+    if (!this.currentAudioStream || !this.wakeWordPromoting) {
+      throw new Error('Wake-word microphone stream is unavailable');
+    }
+
+    this.isRecording = true;
+    this.latestError = null;
+    this.currentCaptureWasWakeTriggered = wakeWordTriggered;
+    this.pendingAudioWrites = Promise.resolve();
+    this.wakeWordCaptureError = onCaptureError ?? null;
+
+    try {
+      await requestRecordingNotificationPermission();
+      this.currentAudioFilePath = await this.buildRetainedAudioPath();
+      await describeRecording(this.currentAudioFilePath);
+
+      if (Platform.OS === 'android') {
+        const startRecordingService = NativeModules.EventEmitter?.startActiveRecordingService;
+        if (typeof startRecordingService !== 'function') {
+          throw new Error('Android recording service is unavailable');
+        }
+        await startRecordingService.call(NativeModules.EventEmitter);
+        this.androidRecordingServiceStarted = true;
+
+        try {
+          const route = await NativeModules.EventEmitter?.startAudioInputRouting?.();
+          this.captureInputLabel = route === 'bluetooth'
+            ? 'Bluetooth headset microphone'
+            : route === 'wired'
+              ? 'wired headset microphone'
+              : route === 'phone'
+                ? 'phone microphone'
+                : null;
+        } catch (error) {
+          console.warn('[AudioEngine] Headset microphone routing failed; using the phone microphone:', error);
+          this.captureInputLabel = 'phone microphone';
+        }
+      }
+
+      const wavWriter = new WavFileWriter(RNFS as any, this.currentAudioFilePath, RECORDING_PCM_FORMAT);
+      this.currentWavWriter = wavWriter;
+      await wavWriter.initialize();
+
+      while (this.wakeWordHandoffBuffer.sizeInBytes > 0) {
+        const handoff = this.wakeWordHandoffBuffer.snapshotFrom(0);
+        this.wakeWordHandoffBuffer.reset();
+        for (const chunk of handoff) await wavWriter.appendAudioData(chunk);
+      }
+      if (this.latestError) throw new Error(this.latestError);
+
+      this.wakeWordPromoting = false;
+      this.acceptingAudio = true;
+      this.wakeWordBuffer.reset();
+      this.wakeWordHandoffBuffer.reset();
+      console.log('[AudioEngine] Wake-word PCM stream promoted to voice recording.');
+    } catch (error) {
+      this.isRecording = false;
+      this.acceptingAudio = false;
+      this.wakeWordPromoting = false;
+      await this.stopAndroidRecordingService().catch(serviceError => {
+        console.warn('[AudioEngine] Failed to stop the Android recording service after wake capture failure:', serviceError);
+      });
+      await this.releaseRecordingResources();
+      await this.releaseAudioInputRouting();
+      this.currentAudioFilePath = null;
+      this.wakeWordBuffer.reset();
+      this.wakeWordHandoffBuffer.reset();
+      this.currentCaptureWasWakeTriggered = false;
+      throw error;
+    }
   }
 
   async startRecording(onCaptureError?: (error: string) => void): Promise<void> {
     if (this.recoveryPromise) await this.recoveryPromise;
-    if (this.isRecording) return;
+    if (this.isRecording) {
+      if (this.wakeWordRequested && this.currentAudioStream && this.currentWavWriter) {
+        this.wakeWordCaptureError = onCaptureError ?? null;
+      }
+      return;
+    }
 
     const whisperReady = await this.ensureWhisperContext();
     if (!whisperReady) {
       throw new Error('Whisper model is unavailable');
+    }
+
+    if (this.wakeWordPromoting && this.currentAudioStream) {
+      await this.promoteWakeWordCapture(onCaptureError, true);
+      return;
+    }
+
+    if (this.wakeWordListening && this.currentAudioStream) {
+      this.wakeWordListening = false;
+      this.wakeWordPromoting = true;
+      this.wakeWordBuffer.reset();
+      this.wakeWordHandoffBuffer.reset();
+      await this.stopWakeWordRuntime();
+      await this.promoteWakeWordCapture(onCaptureError, false);
+      return;
     }
 
     this.isRecording = true;
@@ -398,8 +700,11 @@ export class AudioEngineImpl implements AudioEngine {
         ...(retainedAudioPath ? { audioFilePath: retainedAudioPath } : {}),
       };
     } finally {
+      const shouldResumeWakeWord = this.wakeWordRequested ? this.onWakeDetected : null;
       this.isRecording = false;
       this.acceptingAudio = false;
+      this.wakeWordPromoting = false;
+      this.wakeWordCaptureError = null;
       if (stopTimeout) {
         clearTimeout(stopTimeout);
       }
@@ -410,6 +715,12 @@ export class AudioEngineImpl implements AudioEngine {
       await this.releaseAudioInputRouting();
       await this.releaseWhisperContext();
       this.currentAudioFilePath = null;
+      this.currentCaptureWasWakeTriggered = false;
+      if (shouldResumeWakeWord) {
+        void this.startWakeWordDetection(shouldResumeWakeWord).catch(error => {
+          console.error('[AudioEngine] Could not resume foreground wake-word detection:', error);
+        });
+      }
     }
   }
 
@@ -462,7 +773,10 @@ export class AudioEngineImpl implements AudioEngine {
       }
       result = await this.transcribeWithWhisperContext(normalizedInput);
     }
-    const text = this.normalizeTranscript((result.result || '').replace(NON_SPEECH_SEGMENT_REGEX, '').trim());
+    let text = this.normalizeTranscript((result.result || '').replace(NON_SPEECH_SEGMENT_REGEX, '').trim());
+    if (this.currentCaptureWasWakeTriggered) {
+      text = this.removeLeadingWakeWord(text);
+    }
 
     if (result.isAborted) {
       return {
@@ -663,5 +977,9 @@ export class AudioEngineImpl implements AudioEngine {
     }
 
     return deduped.join(' ').trim();
+  }
+
+  private removeLeadingWakeWord(text: string): string {
+    return text.replace(/^\s*remember\b[\s,.:;!?—-]*/i, '').trim();
   }
 }

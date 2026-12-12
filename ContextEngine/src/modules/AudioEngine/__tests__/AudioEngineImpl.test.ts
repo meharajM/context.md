@@ -71,6 +71,123 @@ describe('AudioEngineImpl.stopRecording', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    delete (NativeModules as any).WakeWordSpotter;
+  });
+
+  it('checks packaged wake-word availability without loading the KWS model at app initialization', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const prepare = jest.fn(async () => true);
+    const isAvailable = jest.fn(async () => true);
+    (NativeModules as any).WakeWordSpotter = { isAvailable, prepare };
+    (initWhisper as jest.Mock).mockResolvedValue({ release: jest.fn(async () => undefined) });
+
+    const readiness = await new AudioEngineImpl().initializeModels();
+
+    expect(readiness.wakeWordReady).toBe(true);
+    expect(isAvailable).toHaveBeenCalledTimes(1);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('writes only post-trigger PCM when promoting a wake-word capture', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const { WavFileWriter } = jest.requireMock(
+      '../../../../node_modules/whisper.rn/lib/module/utils/WavFileWriter',
+    );
+    const appendAudioData = jest.fn(async (_data: Uint8Array) => undefined);
+    WavFileWriter.mockImplementation(() => ({
+      initialize: jest.fn(async () => undefined),
+      appendAudioData,
+      finalize: jest.fn(async () => undefined),
+    }));
+    (NativeModules as any).WakeWordSpotter = {
+      stop: jest.fn(async () => undefined),
+      acceptAudio: jest.fn(async () => undefined),
+    };
+
+    const engine = new AudioEngineImpl() as any;
+    engine.currentAudioStream = { release: jest.fn(async () => undefined) };
+    engine.wakeWordListening = true;
+    engine.wakeWordRequested = true;
+    engine.whisperContext = {};
+    engine.onWakeDetected = async () => {
+      await engine.startRecording();
+      return true;
+    };
+    engine.handleWakeWordPcm(new Uint8Array([1, 2, 3, 4])); // unrelated pre-trigger speech
+    engine.handleWakeWordPcm(new Uint8Array([5, 6, 7, 8])); // wake phrase
+    engine.handleWakeWordPcm(new Uint8Array([9, 10, 11, 12])); // first dictated words
+    await engine.wakeWordPcmQueue;
+
+    await engine.handleWakeWordDetected({ keyword: 'Remember', keywordEndSampleIndex: 4 });
+
+    expect(appendAudioData).toHaveBeenCalledTimes(1);
+    expect(Array.from(appendAudioData.mock.calls[0][0])).toEqual([9, 10, 11, 12]);
+  });
+
+  it('discards buffered PCM when the native detector has no trustworthy timestamp', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const { WavFileWriter } = jest.requireMock(
+      '../../../../node_modules/whisper.rn/lib/module/utils/WavFileWriter',
+    );
+    const appendAudioData = jest.fn(async (_data: Uint8Array) => undefined);
+    WavFileWriter.mockImplementation(() => ({
+      initialize: jest.fn(async () => undefined),
+      appendAudioData,
+      finalize: jest.fn(async () => undefined),
+    }));
+    (NativeModules as any).WakeWordSpotter = {
+      stop: jest.fn(async () => undefined),
+      acceptAudio: jest.fn(async () => undefined),
+    };
+
+    const engine = new AudioEngineImpl() as any;
+    engine.currentAudioStream = { release: jest.fn(async () => undefined) };
+    engine.wakeWordListening = true;
+    engine.wakeWordRequested = true;
+    engine.wakeWordRuntimeStarted = true;
+    engine.whisperContext = {};
+    engine.onWakeDetected = async () => {
+      await engine.startRecording();
+      return true;
+    };
+    engine.handleWakeWordPcm(new Uint8Array([1, 2, 3, 4])); // pre-trigger buffer
+    engine.handleWakeWordPcm(new Uint8Array([5, 6, 7, 8])); // keyword/unknown boundary
+    await engine.wakeWordPcmQueue;
+
+    await engine.handleWakeWordDetected({ keyword: 'Remember', keywordEndSampleIndex: null });
+
+    expect(appendAudioData).not.toHaveBeenCalled();
+  });
+
+  it('releases the listener stream and clears memory when the store declines a wake event', async () => {
+    const release = jest.fn(async () => undefined);
+    const stop = jest.fn(async () => undefined);
+    (NativeModules as any).WakeWordSpotter = { stop, acceptAudio: jest.fn(async () => undefined) };
+    const engine = new AudioEngineImpl() as any;
+    engine.currentAudioStream = { release };
+    engine.wakeWordListening = true;
+    engine.wakeWordRuntimeStarted = true;
+    engine.onWakeDetected = async () => false;
+    engine.handleWakeWordPcm(new Uint8Array([1, 2, 3, 4]));
+    await engine.wakeWordPcmQueue;
+
+    await engine.handleWakeWordDetected({ keyword: 'Remember', keywordEndSampleIndex: 2 });
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(engine.isRecording).toBe(false);
+    expect(engine.wakeWordBuffer.sizeInBytes).toBe(0);
+    expect(engine.wakeWordHandoffBuffer.sizeInBytes).toBe(0);
+  });
+
+  it('removes the wake phrase from wake-triggered Whisper text', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const engine = new AudioEngineImpl() as any;
+    engine.whisperContext = {};
+    engine.currentCaptureWasWakeTriggered = true;
+    jest.spyOn(engine, 'transcribeWithWhisperContext').mockResolvedValue({ result: 'Remember, buy milk' });
+
+    await expect(engine.transcribeFile('/tmp/capture.wav')).resolves.toEqual({ text: 'buy milk' });
   });
 
   it('falls back to file transcription when realtime stop times out', async () => {

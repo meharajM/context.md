@@ -13,7 +13,7 @@ export const requestAudioPermissions = async (): Promise<boolean> => {
         PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
         {
           title: 'Allow voice notes',
-          message: 'Thought Notes uses the microphone only when you start recording. Your voice is turned into text on this device.',
+          message: 'Thought Notes uses the microphone when you start voice capture or enable foreground wake-word detection. Wake-word audio is processed on this device; a short audio buffer is saved only after the wake word is detected.',
           buttonNeutral: 'Later',
           buttonNegative: 'Cancel',
           buttonPositive: 'OK',
