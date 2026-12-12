@@ -77,10 +77,15 @@ final class BackgroundSynthesisTaskCoordinator {
 
 @objc(EventEmitter)
 class EventEmitter: RCTEventEmitter {
-  // Keep native voice intake off alongside src/core/releaseCapabilities.ts.
+  #if DEBUG
+  private let voiceIntegrationsReleased = true
+  private let headsetTriggerReleased = true
+  private let lockScreenHeadsetCaptureReleased = true
+  #else
   private let voiceIntegrationsReleased = false
   private let headsetTriggerReleased = false
   private let lockScreenHeadsetCaptureReleased = false
+  #endif
   public static var shared: EventEmitter?
   private let headsetTripleTapEventName = "VoiceCaptureRequested"
   private var headsetTriggerEnabled = false

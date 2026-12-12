@@ -41,7 +41,7 @@ LiteRT native operations hold one coroutine mutex through inference suspension, 
 
 ## Android v1 scope
 
-`VOICE_INTEGRATIONS_RELEASED` keeps in-app audio routing and speech guidance available. `HEADSET_TRIGGER_RELEASED` and `LOCK_SCREEN_CAPTURE_RELEASED` remain false. Assistant text intake uses the incoming outbox but stays gated, with production App Action metadata removed pending device verification. Audio import and wake word remain gated. `ActiveRecordingService` continues to support the in-app JavaScript PCM stream. `WidgetVoiceCaptureService` owns only explicit widget-started PCM capture and writes the same retained-audio format used by normal crash recovery.
+`VOICE_INTEGRATIONS_RELEASED` keeps in-app audio routing and speech guidance available. Headset and lock-screen capture require `BuildConfig.DEBUG`; the receiver is registered only by the debug manifest overlay. Assistant text intake is accepted only in debug builds and its App Action metadata is absent from production. Audio import and wake word remain behind the JS debug QA gate. `ActiveRecordingService` continues to support the in-app JavaScript PCM stream. `WidgetVoiceCaptureService` owns only explicit widget-started PCM capture and writes the same retained-audio format used by normal crash recovery.
 
 The pinned Sherpa-ONNX keyword spotter and checksum-generated model assets are staged behind the wake-word release gate. Android copies model files into private app storage and loads them only when the foreground listener is armed. Build and physical microphone/timestamp validation are required before enabling; see `docs/foreground-wake-word.md`.
 

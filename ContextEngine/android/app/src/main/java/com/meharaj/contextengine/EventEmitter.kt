@@ -155,7 +155,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setHeadsetTriggerEnabled(enabled: Boolean, promise: Promise) {
-        if (!VOICE_INTEGRATIONS_RELEASED || !HEADSET_TRIGGER_RELEASED) {
+        if (!VOICE_INTEGRATIONS_RELEASED || !BuildConfig.DEBUG) {
             promise.resolve(false)
             return
         }
@@ -171,7 +171,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setLockScreenCaptureEnabled(enabled: Boolean, promise: Promise) {
-        if (!VOICE_INTEGRATIONS_RELEASED || !LOCK_SCREEN_CAPTURE_RELEASED || (enabled && !headsetTriggerEnabled)) {
+        if (!VOICE_INTEGRATIONS_RELEASED || !BuildConfig.DEBUG || (enabled && !headsetTriggerEnabled)) {
             promise.resolve(false)
             return
         }
@@ -318,10 +318,8 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
     }
 
     companion object {
-        // Keep unverified headset button triggers out of v1; on-screen capture stays enabled.
+        // In-app audio routing stays available; headset controls use separate debug gates.
         private const val VOICE_INTEGRATIONS_RELEASED = true
-        private const val HEADSET_TRIGGER_RELEASED = false
-        private const val LOCK_SCREEN_CAPTURE_RELEASED = false
         private const val QUICK_CAPTURE_EVENT = "QuickCaptureRequested"
         private const val QUICK_RECORD_EVENT = "QuickRecordRequested"
         private const val VOICE_CAPTURE_EVENT = "VoiceCaptureRequested"
@@ -440,7 +438,7 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
     }
 
     private fun syncHeadsetControllerState() {
-        if (!VOICE_INTEGRATIONS_RELEASED || !HEADSET_TRIGGER_RELEASED) return
+        if (!VOICE_INTEGRATIONS_RELEASED || !BuildConfig.DEBUG) return
         val hostResumed = reactContext.lifecycleState == LifecycleState.RESUMED
         headsetMediaButtonController.setActive(
             headsetTriggerEnabled &&

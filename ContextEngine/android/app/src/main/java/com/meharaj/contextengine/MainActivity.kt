@@ -110,6 +110,7 @@ internal object AssistantCaptureHandler {
   const val CONTENT_KEY = "assistant_content"
 
   fun handle(context: Context, intent: Intent?, onSaved: () -> Unit) {
+    if (!BuildConfig.DEBUG) return
     val content = intent?.getStringExtra(CONTENT_KEY)?.trim().orEmpty()
     if (content.isEmpty()) return
     try {

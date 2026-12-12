@@ -1,3 +1,4 @@
+#if DEBUG
 import AppIntents
 
 @available(iOS 16.0, *)
@@ -5,7 +6,7 @@ struct CaptureThoughtIntent: AppIntent {
     static var title: LocalizedStringResource = "Capture Thought"
     static var description = IntentDescription("Sends text into Thought Notes through Siri or Shortcuts.")
 
-    static var isDiscoverable: Bool = false
+    static var isDiscoverable: Bool = true
     static var openAppWhenRun: Bool = true
 
     static var parameterSummary: some ParameterSummary {
@@ -26,7 +27,6 @@ struct CaptureThoughtIntent: AppIntent {
     }
 }
 
-#if CONTEXT_ENGINE_VOICE_FUTURE
 @available(iOS 16.0, *)
 struct ContextEngineShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
