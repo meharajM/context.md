@@ -14,6 +14,8 @@ Human-readable companion files:
 Voice-import implementation (2026-12-12): analyzed previews reuse a stable note ID on retry. Native iOS/Android picker copies stream with a 100 MB cap, remove partial copies on failure, and support cleanup confined to the staging directory. Accepted imports retain transcript/source kind without a temporary audio path. Focused JS/Android tests, typecheck, and Swift syntax parsing pass. Voice import remains release-gated pending physical format verification and a full iOS build.
 Wake-word store handoff (2026-12-12): a separate `wakeWordEnabled` opt-in can start the shared capture/Inbox recovery path independently of Push to Record after the release gate is enabled. Declined, busy, or unavailable triggers return false before promotion so AudioEngine can clean its pending stream. Focused tests pass 24/24; full regression passes 51 suites/548 tests. The release gate remains off pending physical validation.
 
+Final integrated validation (2026-12-12): all four feature slices and the wake-trigger store handoff are present. JS regression passed 52 suites / 557 tests; typecheck passed; lint passed with 0 errors / 26 warnings. Android debug unit tests, Kotlin compilation for app and Android tests, and debug APK assembly passed; APK size is 137,448,713 bytes. Integrated iOS generic Simulator build passed, with all six wakeword assets verified in the app bundle. Voice import, assistant capture, headset trigger, and wake-word release gates remain false; assistant native discovery stays hidden. Physical-device and audio/picker/runtime QA are still open, so phase 11 remains in progress.
+
 ## Current Phase
 
 Read `status.json.currentPhase` first, then open the matching phase object in `phases.json`.
