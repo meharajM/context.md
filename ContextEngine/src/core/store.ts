@@ -12,7 +12,7 @@ import type { AudioReadiness } from '../modules/AudioEngine';
 import { WHISPER_MODEL_SIZE, type WhisperModelDownloadProgress } from '../modules/AudioEngine/whisperModelManager';
 import type { TranscriptionResult } from '../modules/AudioEngine';
 import type { NoteSourceMetadata } from '../shared/notes/noteTypes';
-import { ALLOWED_VOICE_IMPORT_LABEL, isSupportedVoiceImportPath, normalizeVoiceImportPath } from '../shared/utils/voiceImport';
+import { ALLOWED_VOICE_IMPORT_LABEL, isSupportedVoiceImportPath } from '../shared/utils/voiceImport';
 import type { RecordingState } from '../features/capture/captureTypes';
 import type { ImportDraft, ImportPreview } from './importTypes';
 import {
@@ -267,9 +267,6 @@ const buildImportSourceMetadata = (
     return {
       kind: 'voice',
       transcript,
-      ...(typeof draft.voiceFile === 'string'
-        ? { audioFilePath: normalizeVoiceImportPath(draft.voiceFile) }
-        : {}),
     };
   }
 

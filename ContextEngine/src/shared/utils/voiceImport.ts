@@ -3,6 +3,8 @@ import type { VoiceFileSelection } from './voiceFilePicker';
 export const ALLOWED_VOICE_IMPORT_EXTENSIONS = ['m4a', 'mp3', 'wav', 'aac', 'ogg', 'opus'] as const;
 
 export const ALLOWED_VOICE_IMPORT_LABEL = '.m4a, .mp3, .wav, .aac, .ogg, .opus';
+export const MAX_VOICE_IMPORT_SIZE_MB = 100;
+export const MAX_VOICE_IMPORT_BYTES = MAX_VOICE_IMPORT_SIZE_MB * 1024 * 1024;
 
 export const normalizeVoiceImportPath = (filePath: string): string =>
   filePath.trim().replace(/^file:\/\//i, '');

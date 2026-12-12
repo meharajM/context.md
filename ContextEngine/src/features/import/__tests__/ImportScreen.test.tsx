@@ -5,9 +5,15 @@ import { Text } from 'react-native';
 import { useAppStore } from '../../../core/store';
 import type { ImportPreview } from '../../../core/importTypes';
 import { ImportScreen } from '../ImportScreen';
+import { deleteImportedVoiceFile, pickVoiceFile } from '../../../shared/utils/voiceFilePicker';
 
 jest.mock('../../../core/releaseCapabilities', () => ({
   RELEASE_CAPABILITIES: { voiceImport: true },
+}));
+jest.mock('../../../shared/utils/voiceFilePicker', () => ({
+  ...jest.requireActual('../../../shared/utils/voiceFilePicker'),
+  deleteImportedVoiceFile: jest.fn(),
+  pickVoiceFile: jest.fn(),
 }));
 
 const preview: ImportPreview = {
@@ -22,6 +28,9 @@ describe('ImportScreen draft revisions', () => {
   const input = (testID: string) => renderer.root.findByProps({ testID });
 
   beforeEach(() => {
+    jest.mocked(deleteImportedVoiceFile).mockClear();
+    jest.mocked(deleteImportedVoiceFile).mockResolvedValue(true);
+    jest.mocked(pickVoiceFile).mockReset();
     useAppStore.setState({
       ...useAppStore.getInitialState(),
       sections: [{ header: 'Work', content: '- Work note' }],
@@ -133,6 +142,55 @@ describe('ImportScreen draft revisions', () => {
     expect(queueImportedThought).toHaveBeenCalledWith(preview, { approvedTopic: 'Work' });
     expect(input('import_text_input').props.value).toBe('Original draft');
     expect(renderer.root.findAllByProps({ testID: 'import_approve_button' })).toHaveLength(0);
+  });
+
+  it('keeps the staged recording when save fails and removes it after acceptance', async () => {
+    const voicePath = '/cache/contextengine-voice-imports/voice.m4a';
+    const voicePreview = { ...preview, sourceKind: 'voice' as const, voiceFile: voicePath };
+    const queueImportedThought = jest.fn()
+      .mockRejectedValueOnce(new Error('Inbox write failed'))
+      .mockResolvedValueOnce('queued');
+    useAppStore.setState({
+      analyzeImportDraft: jest.fn(async () => voicePreview),
+      queueImportedThought,
+    });
+    jest.mocked(pickVoiceFile).mockResolvedValue({ path: voicePath, name: 'voice.m4a' });
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<ImportScreen />); });
+    ReactTestRenderer.act(() => button('import_source_voice_button').props.onPress());
+    await ReactTestRenderer.act(async () => button('import_voice_pick_button').props.onPress());
+    await ReactTestRenderer.act(async () => button('import_analyze_button').props.onPress());
+
+    await ReactTestRenderer.act(async () => button('import_approve_button').props.onPress());
+    expect(deleteImportedVoiceFile).not.toHaveBeenCalled();
+    expect(button('import_approve_button')).toBeTruthy();
+
+    await ReactTestRenderer.act(async () => button('import_approve_button').props.onPress());
+    expect(deleteImportedVoiceFile).toHaveBeenCalledWith(voicePath);
+    expect(renderer.root.findByProps({ children: 'No voice file selected' })).toBeTruthy();
+  });
+
+  it('removes the replaced or explicitly discarded staged recording', async () => {
+    jest.mocked(pickVoiceFile)
+      .mockResolvedValueOnce({ path: '/cache/contextengine-voice-imports/first.m4a' })
+      .mockResolvedValueOnce({ path: '/cache/contextengine-voice-imports/second.m4a' });
+    ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<ImportScreen />); });
+    ReactTestRenderer.act(() => button('import_source_voice_button').props.onPress());
+    await ReactTestRenderer.act(async () => button('import_voice_pick_button').props.onPress());
+    await ReactTestRenderer.act(async () => button('import_voice_pick_button').props.onPress());
+    expect(deleteImportedVoiceFile).toHaveBeenCalledWith('/cache/contextengine-voice-imports/first.m4a');
+
+    ReactTestRenderer.act(() => button('import_voice_clear_button').props.onPress());
+    expect(deleteImportedVoiceFile).toHaveBeenCalledWith('/cache/contextengine-voice-imports/second.m4a');
+  });
+
+  it('reports the native size limit when the picker rejects an oversized file', async () => {
+    jest.mocked(pickVoiceFile).mockRejectedValue({ code: 'VOICE_IMPORT_TOO_LARGE' });
+    ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<ImportScreen />); });
+    ReactTestRenderer.act(() => button('import_source_voice_button').props.onPress());
+    await ReactTestRenderer.act(async () => button('import_voice_pick_button').props.onPress());
+
+    expect(renderer.root.findByProps({ children: 'Audio files must be 100 MB or smaller.' })).toBeTruthy();
   });
 
   it('reviews shared text, saves it with a stable id, and does not show save failure if acknowledgement fails', async () => {

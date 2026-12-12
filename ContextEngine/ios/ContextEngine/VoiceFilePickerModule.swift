@@ -6,6 +6,7 @@ import UIKit
 @objc(VoiceFilePickerModule)
 class VoiceFilePickerModule: NSObject, UIDocumentPickerDelegate, UINavigationControllerDelegate {
   private let copyDirectoryName = "contextengine-voice-imports"
+  private let maxVoiceImportBytes = 100 * 1024 * 1024
   private var pendingResolve: RCTPromiseResolveBlock?
   private var pendingReject: RCTPromiseRejectBlock?
   private var pendingOperation: PickerOperation?
@@ -98,6 +99,31 @@ class VoiceFilePickerModule: NSObject, UIDocumentPickerDelegate, UINavigationCon
     }
   }
 
+  @objc func deleteImportedVoiceFile(
+    _ path: String,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    let fileManager = FileManager.default
+    let directory = fileManager.temporaryDirectory
+      .appendingPathComponent(copyDirectoryName, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
+    let file = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL
+    guard file.deletingLastPathComponent() == directory else {
+      reject("VOICE_FILE_DELETE_DENIED", "Refusing to delete a file outside temporary voice import storage", nil)
+      return
+    }
+    do {
+      guard fileManager.fileExists(atPath: file.path) else {
+        resolve(false)
+        return
+      }
+      try fileManager.removeItem(at: file)
+      resolve(true)
+    } catch {
+      reject("VOICE_FILE_DELETE_FAILED", "Failed to remove temporary voice import: \(error.localizedDescription)", error)
+    }
+  }
+
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
     guard let sourceURL = urls.first else {
       if case .voice? = pendingOperation {
@@ -129,8 +155,11 @@ class VoiceFilePickerModule: NSObject, UIDocumentPickerDelegate, UINavigationCon
       } else {
         isVoice = false
       }
+      let nativeError = error as NSError
       finishWithError(
-        code: isVoice ? "VOICE_PICKER_COPY_FAILED" : "BACKUP_FILE_FAILED",
+        code: isVoice && nativeError.domain == "ThoughtNotesVoiceImport" && nativeError.code == 3
+          ? "VOICE_IMPORT_TOO_LARGE"
+          : (isVoice ? "VOICE_PICKER_COPY_FAILED" : "BACKUP_FILE_FAILED"),
         message: isVoice
           ? "Failed to import voice file: \(error.localizedDescription)"
           : "Failed to read or export backup file: \(error.localizedDescription)",
@@ -188,18 +217,41 @@ class VoiceFilePickerModule: NSObject, UIDocumentPickerDelegate, UINavigationCon
     let targetDirectory = fileManager.temporaryDirectory.appendingPathComponent(copyDirectoryName, isDirectory: true)
     try fileManager.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
 
-    let extensionName = sourceURL.pathExtension.isEmpty ? "m4a" : sourceURL.pathExtension
-    let targetURL = targetDirectory.appendingPathComponent("\(UUID().uuidString).\(extensionName)")
+    let requestedExtension = sourceURL.pathExtension.lowercased()
+    let extensionName = requestedExtension == "mp4" ? "m4a" : requestedExtension
+    let normalizedExtension = extensionName.isEmpty ? "m4a" : extensionName
+    guard ["m4a", "mp3", "wav", "aac", "ogg", "opus"].contains(normalizedExtension) else {
+      throw NSError(domain: "ThoughtNotesVoiceImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose an m4a, mp3, wav, aac, ogg, or opus audio file"])
+    }
+    let targetURL = targetDirectory.appendingPathComponent("\(UUID().uuidString).\(normalizedExtension)")
 
-    if fileManager.fileExists(atPath: targetURL.path) {
-      try fileManager.removeItem(at: targetURL)
+    guard fileManager.createFile(atPath: targetURL.path, contents: nil) else {
+      throw NSError(domain: "ThoughtNotesVoiceImport", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unable to create temporary voice import"])
     }
 
-    try fileManager.copyItem(at: sourceURL, to: targetURL)
+    do {
+      let input = try FileHandle(forReadingFrom: sourceURL)
+      let output = try FileHandle(forWritingTo: targetURL)
+      defer {
+        try? input.close()
+        try? output.close()
+      }
+      var totalBytes = 0
+      while let chunk = try input.read(upToCount: 64 * 1024), !chunk.isEmpty {
+        totalBytes += chunk.count
+        guard totalBytes <= maxVoiceImportBytes else {
+          throw NSError(domain: "ThoughtNotesVoiceImport", code: 3, userInfo: [NSLocalizedDescriptionKey: "Voice file exceeds the supported import size"])
+        }
+        try output.write(contentsOf: chunk)
+      }
+    } catch {
+      try? fileManager.removeItem(at: targetURL)
+      throw error
+    }
 
     let attributes = try fileManager.attributesOfItem(atPath: targetURL.path)
     let size = (attributes[.size] as? NSNumber)?.doubleValue ?? 0
-    let mimeType = UTType(filenameExtension: extensionName)?.preferredMIMEType ?? "application/octet-stream"
+    let mimeType = UTType(filenameExtension: normalizedExtension)?.preferredMIMEType ?? "application/octet-stream"
 
     return [
       "path": targetURL.path,

@@ -9,6 +9,7 @@ export interface VoiceFileSelection {
 
 interface VoiceFilePickerNativeModule {
   pickVoiceFile: () => Promise<VoiceFileSelection>;
+  deleteImportedVoiceFile: (path: string) => Promise<boolean>;
   exportBackup: (content: string) => Promise<boolean>;
   pickBackupFile: () => Promise<{ content: string; name: string; size: number } | null>;
 }
@@ -25,6 +26,13 @@ export const pickVoiceFile = async (): Promise<VoiceFileSelection> => {
   }
 
   return VoiceFilePickerModule.pickVoiceFile();
+};
+
+export const deleteImportedVoiceFile = async (path: string): Promise<boolean> => {
+  if (!VoiceFilePickerModule?.deleteImportedVoiceFile) {
+    throw new Error('Voice file cleanup is unavailable on this device');
+  }
+  return VoiceFilePickerModule.deleteImportedVoiceFile(path);
 };
 
 export const exportLibraryBackupFile = async (content: string): Promise<boolean> => {

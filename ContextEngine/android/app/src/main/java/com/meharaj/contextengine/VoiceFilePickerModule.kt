@@ -5,11 +5,11 @@ import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.webkit.MimeTypeMap
 import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.UUID
 
 class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
@@ -162,7 +162,8 @@ class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
             }
         } catch (error: Exception) {
             if (requestCode == REQUEST_CODE_PICK_VOICE_FILE) {
-                promise.reject("VOICE_PICKER_COPY_FAILED", "Failed to import voice file: ${error.message}", error)
+                val code = if (error.message?.contains("supported import size") == true) "VOICE_IMPORT_TOO_LARGE" else "VOICE_PICKER_COPY_FAILED"
+                promise.reject(code, "Failed to import voice file: ${error.message}", error)
             } else {
                 promise.reject("BACKUP_FILE_FAILED", "Failed to read or write backup file: ${error.message}", error)
             }
@@ -176,18 +177,20 @@ class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
         val displayName = queryDisplayName(uri) ?: "voice-import-${UUID.randomUUID()}"
         val mimeType = resolver.getType(uri)
         val extension = resolveExtension(displayName, mimeType)
-        val targetDir = File(reactContext.cacheDir, "contextengine-voice-imports").apply {
-            if (!exists()) {
-                mkdirs()
-            }
+        val targetDir = importedVoiceDirectory()
+        if (!targetDir.exists() && !targetDir.mkdirs()) {
+            throw IllegalStateException("Unable to prepare temporary voice import storage")
         }
         val targetFile = File(targetDir, "${UUID.randomUUID()}.$extension")
 
-        resolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(targetFile).use { output ->
-                input.copyTo(output)
-            }
-        } ?: throw IllegalStateException("Unable to open the selected voice file")
+        try {
+            resolver.openInputStream(uri)?.use { input ->
+                copyVoiceImport(input, targetFile)
+            } ?: throw IllegalStateException("Unable to open the selected voice file")
+        } catch (error: Exception) {
+            targetFile.delete()
+            throw error
+        }
 
         val map = Arguments.createMap()
         map.putString("path", targetFile.absolutePath)
@@ -196,6 +199,21 @@ class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
         map.putDouble("size", targetFile.length().toDouble())
         return map
     }
+
+    @ReactMethod
+    fun deleteImportedVoiceFile(path: String, promise: Promise) {
+        try {
+            if (!isOwnedImportedVoiceFile(path, importedVoiceDirectory().path)) {
+                promise.reject("VOICE_FILE_DELETE_DENIED", "Refusing to delete a file outside temporary voice import storage")
+                return
+            }
+            promise.resolve(File(path).canonicalFile.delete())
+        } catch (error: Exception) {
+            promise.reject("VOICE_FILE_DELETE_FAILED", "Failed to remove temporary voice import: ${error.message}", error)
+        }
+    }
+
+    private fun importedVoiceDirectory() = File(reactContext.cacheDir, "contextengine-voice-imports")
 
     private fun writeBackup(uri: Uri, content: String) {
         reactContext.contentResolver.openOutputStream(uri, "w")?.use { output ->
@@ -249,8 +267,8 @@ class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
 
     private fun resolveExtension(displayName: String, mimeType: String?): String {
         val fromDisplayName = displayName.substringAfterLast('.', "").trim()
-        if (fromDisplayName.isNotEmpty()) {
-            return fromDisplayName
+        if (fromDisplayName.lowercase() in SUPPORTED_VOICE_EXTENSIONS) {
+            return fromDisplayName.lowercase()
         }
 
         return when (mimeType?.lowercase()) {
@@ -260,7 +278,7 @@ class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
             "audio/aac" -> "aac"
             "audio/ogg" -> "ogg"
             "audio/opus" -> "opus"
-            else -> MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "m4a"
+            else -> throw IllegalArgumentException("Choose an m4a, mp3, wav, aac, ogg, or opus audio file")
         }
     }
 
@@ -276,5 +294,36 @@ class VoiceFilePickerModule(private val reactContext: ReactApplicationContext) :
         private const val REQUEST_CODE_EXPORT_BACKUP = 6148
         private const val REQUEST_CODE_PICK_BACKUP = 6149
         private const val MAX_BACKUP_BYTES = 10L * 1024L * 1024L
+        private const val MAX_VOICE_IMPORT_BYTES = 100L * 1024L * 1024L
+        private val SUPPORTED_VOICE_EXTENSIONS = setOf("m4a", "mp3", "wav", "aac", "ogg", "opus")
+
+        internal fun isOwnedImportedVoiceFile(path: String, importDirectory: String): Boolean = try {
+            File(path).canonicalFile.parentFile == File(importDirectory).canonicalFile
+        } catch (_: Exception) {
+            false
+        }
+
+        internal fun copyVoiceImport(input: InputStream, targetFile: File, maxBytes: Long = MAX_VOICE_IMPORT_BYTES) {
+            var total = 0L
+            try {
+                input.use { source ->
+                    FileOutputStream(targetFile).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > maxBytes) {
+                                throw IllegalArgumentException("Voice file exceeds the supported import size")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                targetFile.delete()
+                throw error
+            }
+        }
     }
 }

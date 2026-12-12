@@ -11,7 +11,7 @@ Human-readable companion files:
 - `AGENTS.md` for project-level coding-agent rules
 - `info.md` files for directory-level architecture notes
 
-Voice-import implementation (2026-12-12): analyzed previews now carry a stable note ID so retrying an interrupted import reuses its identity. Focused store/import tests passed 80/80 and typecheck passed. Voice import remains release-gated pending picker hardening and physical iOS/Android verification.
+Voice-import implementation (2026-12-12): analyzed previews reuse a stable note ID on retry. Native iOS/Android picker copies stream with a 100 MB cap, remove partial copies on failure, and support cleanup confined to the staging directory. Accepted imports retain transcript/source kind without a temporary audio path. Focused JS/Android tests, typecheck, and Swift syntax parsing pass. Voice import remains release-gated pending physical format verification and a full iOS build.
 
 ## Current Phase
 

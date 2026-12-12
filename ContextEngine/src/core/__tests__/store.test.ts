@@ -1622,10 +1622,10 @@ describe('useAppStore', () => {
           kind: 'voice',
           transcript: 'Voice import transcript.',
           summary: 'Voice summary',
-          audioFilePath: '/tmp/imported.m4a',
         }),
       }),
     );
+    expect(addToQueueSpy.mock.calls.at(-1)?.[3]?.sourceMetadata).not.toHaveProperty('audioFilePath');
 
     addToQueueSpy.mockRestore();
   });

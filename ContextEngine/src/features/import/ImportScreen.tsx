@@ -13,12 +13,23 @@ import { colors } from '../../shared/design/colors';
 import { radius } from '../../shared/design/radius';
 import { spacing } from '../../shared/design/spacing';
 import { typography } from '../../shared/design/typography';
-import { ALLOWED_VOICE_IMPORT_LABEL, describeVoiceImportSource } from '../../shared/utils/voiceImport';
-import { pickVoiceFile, VOICE_FILE_PICKER_CANCELLED } from '../../shared/utils/voiceFilePicker';
+import { ALLOWED_VOICE_IMPORT_LABEL, describeVoiceImportSource, MAX_VOICE_IMPORT_SIZE_MB } from '../../shared/utils/voiceImport';
+import { deleteImportedVoiceFile, pickVoiceFile, VOICE_FILE_PICKER_CANCELLED } from '../../shared/utils/voiceFilePicker';
 import { simpleStatus } from '../../shared/utils/simpleStatus';
 import type { IncomingSharedContent } from '../../shared/hooks/useIncomingSharedContent';
 
 type SourceMode = 'text' | 'voice';
+
+const cleanupImportedVoiceFile = async (path: string | number | null) => {
+  if (typeof path !== 'string') return true;
+  try {
+    await deleteImportedVoiceFile(path);
+    return true;
+  } catch (cleanupError) {
+    console.warn('Could not remove temporary voice import:', cleanupError);
+    return false;
+  }
+};
 
 const getTopicFileName = (topic: string) => topic.trim().replace(/\s+/g, ' ').trim();
 
@@ -184,6 +195,7 @@ export function ImportScreen({
 
     try {
       const selection = await pickVoiceFile();
+      if (voiceFile !== selection.path) cleanupImportedVoiceFile(voiceFile);
       setVoiceFile(selection.path);
       setVoiceLabel(selection.name?.trim() || describeVoiceImportSource(selection.path));
       setSourceMode('voice');
@@ -194,12 +206,15 @@ export function ImportScreen({
       }
 
       console.warn('Could not open selected voice recording:', voiceFileError);
-      setError('Could not open that voice recording. Please choose another one.');
+      setError((voiceFileError as { code?: string })?.code === 'VOICE_IMPORT_TOO_LARGE'
+        ? `Audio files must be ${MAX_VOICE_IMPORT_SIZE_MB} MB or smaller.`
+        : 'Could not open that voice recording. Please choose another one.');
     }
   };
 
   const handleUseSampleVoice = () => {
     if (savingRef.current) return;
+    cleanupImportedVoiceFile(voiceFile);
     setSourceMode('voice');
     setVoiceFile(QA_SAMPLE_WAV);
     setVoiceLabel(describeVoiceImportSource(QA_SAMPLE_WAV));
@@ -258,6 +273,9 @@ export function ImportScreen({
         approvedTopic,
         ...(sharedContentId ? { sharedContentId } : {}),
       });
+      const voiceFileCleaned = preview.sourceKind === 'voice'
+        ? await cleanupImportedVoiceFile(preview.voiceFile ?? voiceFile)
+        : true;
       if (revision === draftRevisionRef.current) {
         if (sharedContentId) {
           let acknowledged = true;
@@ -276,6 +294,11 @@ export function ImportScreen({
           }
         } else {
           setPreview(null);
+          if (preview.sourceKind === 'voice') {
+            setVoiceFile(null);
+            setVoiceLabel('No voice file selected');
+            if (!voiceFileCleaned) setError('Your note is saved, but the temporary audio copy could not be removed.');
+          }
         }
       }
     } catch (importError) {
@@ -431,7 +454,7 @@ export function ImportScreen({
               {voiceLabel}
             </Text>
             <Text style={styles.voiceHelp}>
-              Choose an audio file ({ALLOWED_VOICE_IMPORT_LABEL}) from your device.
+              Choose an audio file ({ALLOWED_VOICE_IMPORT_LABEL}), up to {MAX_VOICE_IMPORT_SIZE_MB} MB.
             </Text>
             <View style={styles.voiceActions}>
               <Button
@@ -458,10 +481,12 @@ export function ImportScreen({
               />
             </View>
             <Pressable
+              testID="import_voice_clear_button"
               accessibilityRole="button"
               disabled={isSaving}
               onPress={() => {
                 if (savingRef.current) return;
+                cleanupImportedVoiceFile(voiceFile);
                 setVoiceFile(null);
                 setVoiceLabel('No voice file selected');
                 resetPreview();

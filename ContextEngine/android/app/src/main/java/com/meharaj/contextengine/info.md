@@ -17,6 +17,7 @@ This package contains the React Native Android host classes.
 - `QuickCaptureActivity.kt`: small floating Write editor and first-use microphone permission surface; neither action opens the main React Native screen.
 - `HeadsetTriplePressGate.kt`: pure timing gate for the 1.2-second raw-tap window and 1.5-second duplicate-command debounce; uses Android uptime to match `KeyEvent.eventTime`.
 - `VoiceFilePickerModule.kt`: native document picker bridge for voice imports and JSON backup read/write via Storage Access Framework URIs.
+- Voice picker copies are streamed into cache with a 100 MB cap and partial copies are removed on errors. Cleanup accepts only direct files in its own import directory. JSON backup reads and writes retain their separate 10 MB cap.
 - `ContextEnginePackage.kt`: package registration for the app's native modules.
 - `LiteRtModule.kt`: typed LiteRT-LM `0.14.0` bridge for model loading, streamed synthesis, readiness snapshots, and release.
 - `BackgroundSynthesisWorker.kt`, `BackgroundSynthesisTaskSession.kt`, `BackgroundSynthesisModule.kt`: constrained synthesis/download dispatch, expedited foreground widget-capture handoff, and completion-tracked Headless JS sessions with per-work result IDs.
