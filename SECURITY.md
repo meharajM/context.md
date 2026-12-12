@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Context Engine is currently an experimental MVP.
+Thought Notes is currently an experimental MVP.
 
 Only the latest `main` branch is considered supported.
 
@@ -24,7 +24,7 @@ Include:
 
 ## Security Philosophy
 
-Context Engine is designed around:
+Thought Notes is designed around:
 
 - local-first processing
 - offline inference

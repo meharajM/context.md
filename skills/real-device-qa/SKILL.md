@@ -5,7 +5,7 @@ license: MIT
 metadata:
   author: meharajM
   version: "0.0.1"
-  repository: meharajM/context.md
+  repository: meharajM/Though-notes-on-device-AI
 ---
 
 # Real Device QA Skill

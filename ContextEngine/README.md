@@ -1,5 +1,7 @@
 # Thought Notes
 
+Thought Notes is the app in the [Though-notes-on-device-AI repository](https://github.com/meharajM/Though-notes-on-device-AI). Its mobile source project is `ContextEngine`.
+
 Text-first, local-first notes for iOS and Android. Capture a typed thought, organize it with optional on-device AI, and keep context in local per-topic Markdown files.
 
 ## Current publication scope
@@ -57,4 +59,4 @@ Physical iPhone QA: follow `../skills/real-device-qa/SKILL.md`; evidence belongs
 
 `npm run release:preflight` checks combined store prerequisites; use `npm run release:preflight:android` for the Play-specific gate without iOS signing checks. `npm run ios:release` prepares an archive; `npm run android:release` requires externally supplied Play signing credentials. Keep signing inputs in git-ignored `.env.release.local` / `.release-secrets` as described in `docs/release-credentials.md`.
 
-The signed Android 1.0.4 (code 5) release candidate is built locally; it has not been uploaded. Publication still requires current native QA, approved screenshots, owner distribution/upload signing, public privacy/support metadata and store-console completion. Follow `implementation/status.json`, `implementation/index.md`, `docs/store-submission-package.md` and `app-behaviour.md` for evidence and remaining gates. Historical simulator success is not evidence of current model inference.
+The Nov 8, 2026 [release tracker](implementation/index.md) records signed Android 1.0.7 (code 8) in Google Play automated pre-review checks. Physical Android voice transcription and the Android 14+ model-download job still need end-to-end verification. See the [store submission package](docs/store-submission-package.md) for publication requirements.

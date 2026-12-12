@@ -1,6 +1,10 @@
-# Context Engine Roadmap
+# Thought Notes Roadmap
 
-## MVP Status
+See the [app behavior roadmap](ContextEngine/app-behaviour.md) for current scope and the [implementation tracker](ContextEngine/implementation/index.md) for release status and open work.
+
+The original roadmap below records the early iOS-first plan.
+
+## Original MVP Status
 
 Current state:
 

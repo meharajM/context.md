@@ -1,6 +1,6 @@
-# Contributing to Context Engine
+# Contributing to Thought Notes
 
-Thanks for contributing.
+Though-notes-on-device-AI is the GitHub repository. The mobile source lives in `ContextEngine/`.
 
 ## Before You Start
 
@@ -14,7 +14,7 @@ Read these files first:
 
 ## Project Principles
 
-Context Engine prioritizes:
+Thought Notes prioritizes:
 
 - local-first AI
 - resilient persistence
@@ -88,6 +88,6 @@ Good PRs include:
 - accessibility
 - benchmarking
 - battery profiling
-- Android groundwork
+- Android compatibility and device QA
 - documentation
 - testing

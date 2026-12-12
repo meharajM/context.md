@@ -20,6 +20,6 @@ Project documentation that supports implementation and validation.
 - Do not document OpenAI, Ollama, or cloud synthesis paths as active.
 - Do not claim Android NPU or background wake-word is implemented.
 
-## Current release scope
+## Release scope and status
 
-Play Console currently shows Android 1.0.4 (code 5) live in Production at 100% rollout across 50/50 regions; the Production track reports zero installs. The English (United States) listing has a saved draft with refreshed copy and a topic-first screenshot order; it has not been sent for review. Current source adds three illustrated first-use Home cards; Android's first card also explains adding the Record/Write widget. This UI requires a future app build and validation before users receive it. Android supports app/widget-initiated voice capture with local English transcription; iOS source now supports explicit in-app voice capture with bundled English Whisper and automatic local reminders. Android retains independent widget recording/Stop and idle WorkManager retries; iOS uses an app-opening widget and launch/foreground queue recovery. Headset-button and lock-screen triggers, audio-file import, wake word, assistant voice, and spoken summaries remain deferred. Compatible Android devices may automatically download the writing model when readiness and storage allow; incoming shared text may be organized on-device, with recoverable fallback. `implementation/status.json` records current evidence and blockers.
+See the [app behavior roadmap](../app-behaviour.md) for supported capture and organization flows. The [release tracker](../implementation/index.md) records Android submissions, validation evidence, and remaining release gates.
