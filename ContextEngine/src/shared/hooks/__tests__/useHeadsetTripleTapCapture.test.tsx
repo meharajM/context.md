@@ -12,18 +12,21 @@ describe('useHeadsetTripleTapCapture', () => {
 
   beforeEach(() => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    NativeModules.EventEmitter.setHeadsetTriggerEnabled = jest.fn(async () => true);
   });
 
   afterEach(() => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+    delete NativeModules.EventEmitter.setHeadsetTriggerEnabled;
     jest.clearAllMocks();
   });
 
-  it('syncs the Push to Record setting to Android media-key handling', async () => {
-    const setHeadsetTriggerEnabled = jest.fn(async () => undefined);
+  it('syncs the saved headset opt-in on Android', async () => {
+    const setHeadsetTriggerEnabled = jest.fn(async () => true);
     NativeModules.EventEmitter.setHeadsetTriggerEnabled = setHeadsetTriggerEnabled;
     await ReactTestRenderer.act(async () => {
-      useAppStore.setState({ pushToRecordEnabled: false });
+      useAppStore.setState({ pushToRecordEnabled: false, headsetTriggerEnabled: true, preferencesHydrated: true });
     });
 
     (NativeEventEmitter as unknown as jest.Mock).mockImplementation(() => ({
@@ -39,11 +42,11 @@ describe('useHeadsetTripleTapCapture', () => {
       renderer = ReactTestRenderer.create(<Harness />);
     });
 
-    expect(setHeadsetTriggerEnabled).toHaveBeenCalledWith(false);
+    expect(setHeadsetTriggerEnabled).toHaveBeenCalledWith(true);
     await ReactTestRenderer.act(async () => {
       await useAppStore.getState().setCaptureSetting('pushToRecordEnabled', true);
     });
-    expect(setHeadsetTriggerEnabled).toHaveBeenLastCalledWith(true);
+    expect(setHeadsetTriggerEnabled).toHaveBeenCalledTimes(1);
 
     await ReactTestRenderer.act(async () => renderer?.unmount());
     delete NativeModules.EventEmitter.setHeadsetTriggerEnabled;
@@ -60,6 +63,7 @@ describe('useHeadsetTripleTapCapture', () => {
       useAppStore.setState({
         recordingState: 'idle',
         pushToRecordEnabled: true,
+        headsetTriggerEnabled: true,
         audioReadiness: { transcriptionReady: true, wakeWordReady: false, missingModels: [], errors: [] },
         startCapture,
         stopCapture,
@@ -108,6 +112,7 @@ describe('useHeadsetTripleTapCapture', () => {
       useAppStore.setState({
         recordingState: 'idle',
         pushToRecordEnabled: false,
+        headsetTriggerEnabled: true,
         audioReadiness: { transcriptionReady: true, wakeWordReady: false, missingModels: [], errors: [] },
         startCapture,
         stopCapture,
@@ -150,6 +155,7 @@ describe('useHeadsetTripleTapCapture', () => {
       useAppStore.setState({
         recordingState: 'recording',
         pushToRecordEnabled: true,
+        headsetTriggerEnabled: true,
         audioReadiness: { transcriptionReady: true, wakeWordReady: false, missingModels: [], errors: [] },
         startCapture,
         stopCapture,
@@ -188,6 +194,7 @@ describe('useHeadsetTripleTapCapture', () => {
       useAppStore.setState({
         recordingState: 'starting',
         pushToRecordEnabled: true,
+        headsetTriggerEnabled: true,
         audioReadiness: { transcriptionReady: true, wakeWordReady: false, missingModels: [], errors: [] },
         startCapture,
         stopCapture,
@@ -230,6 +237,7 @@ describe('useHeadsetTripleTapCapture', () => {
       useAppStore.setState({
         recordingState: 'idle',
         pushToRecordEnabled: true,
+        headsetTriggerEnabled: true,
         audioReadiness: {
           transcriptionReady: false,
           wakeWordReady: false,
@@ -279,6 +287,7 @@ describe('useHeadsetTripleTapCapture', () => {
         recordingState: 'error',
         status: 'Previous capture failed',
         pushToRecordEnabled: true,
+        headsetTriggerEnabled: true,
         audioReadiness: { transcriptionReady: true, wakeWordReady: false, missingModels: [], errors: [] },
         startCapture,
         stopCapture,

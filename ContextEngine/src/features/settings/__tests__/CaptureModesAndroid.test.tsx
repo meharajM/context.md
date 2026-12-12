@@ -27,6 +27,7 @@ describe('Android headset capture settings', () => {
           liteRtEnabled
           manualCaptureEnabled
           pushToRecordEnabled
+          headsetTriggerEnabled={false}
           wakeWordEnabled={false}
           lockScreenHeadsetTriggerEnabled={false}
           recordingState="idle"

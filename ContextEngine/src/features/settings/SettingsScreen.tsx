@@ -65,11 +65,12 @@ interface SettingsScreenProps {
   liteRtEnabled: boolean;
   manualCaptureEnabled: boolean;
   pushToRecordEnabled: boolean;
+  headsetTriggerEnabled: boolean;
   wakeWordEnabled: boolean;
   lockScreenHeadsetTriggerEnabled: boolean;
   recordingState: RecordingState;
   setCaptureSetting: (
-    key: 'manualCaptureEnabled' | 'pushToRecordEnabled' | 'wakeWordEnabled' | 'lockScreenHeadsetTriggerEnabled' | 'liteRtEnabled',
+    key: 'manualCaptureEnabled' | 'pushToRecordEnabled' | 'headsetTriggerEnabled' | 'wakeWordEnabled' | 'lockScreenHeadsetTriggerEnabled' | 'liteRtEnabled',
     value: boolean,
   ) => void;
   exportLibraryBackup: () => Promise<boolean>;
@@ -99,6 +100,7 @@ export function SettingsScreen({
   liteRtEnabled,
   manualCaptureEnabled,
   pushToRecordEnabled,
+  headsetTriggerEnabled,
   wakeWordEnabled,
   lockScreenHeadsetTriggerEnabled,
   recordingState,
@@ -158,6 +160,7 @@ export function SettingsScreen({
         liteRtEnabled={liteRtEnabled}
         manualCaptureEnabled={manualCaptureEnabled}
         pushToRecordEnabled={pushToRecordEnabled}
+        headsetTriggerEnabled={headsetTriggerEnabled}
         wakeWordEnabled={wakeWordEnabled}
         lockScreenHeadsetTriggerEnabled={lockScreenHeadsetTriggerEnabled}
         recordingState={recordingState}

@@ -79,9 +79,13 @@ final class BackgroundSynthesisTaskCoordinator {
 class EventEmitter: RCTEventEmitter {
   // Keep native voice intake off alongside src/core/releaseCapabilities.ts.
   private let voiceIntegrationsReleased = false
+  private let headsetTriggerReleased = false
+  private let lockScreenHeadsetCaptureReleased = false
   public static var shared: EventEmitter?
   private let assistantCaptureEventName = "AssistantCaptureRequested"
-  private let headsetTripleTapEventName = "HeadsetTripleTapRequested"
+  private let headsetTripleTapEventName = "VoiceCaptureRequested"
+  private var headsetTriggerEnabled = false
+  private var headsetListenerInstalled = false
   private var lockScreenHeadsetCaptureEnabled = false
   private var lastHeadsetCommandAt: TimeInterval = 0
   private let headsetCommandDebounceSeconds: TimeInterval = 1.5
@@ -100,7 +104,6 @@ class EventEmitter: RCTEventEmitter {
       object: nil
     )
 
-    setupHeadsetTriggerListener()
   }
 
   deinit {
@@ -155,6 +158,29 @@ class EventEmitter: RCTEventEmitter {
     }
   }
 
+  @objc func setHeadsetTriggerEnabled(
+    _ enabled: Bool,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { resolve(false); return }
+      guard self.headsetTriggerReleased else { resolve(false); return }
+      self.headsetTriggerEnabled = enabled
+      if !enabled && self.lockScreenHeadsetCaptureEnabled {
+        self.lockScreenHeadsetCaptureEnabled = false
+        try? self.configureLockScreenAudioSession(enabled: false)
+        UIApplication.shared.endReceivingRemoteControlEvents()
+      }
+      if enabled && !self.headsetListenerInstalled {
+        self.setupHeadsetTriggerListener()
+        self.headsetListenerInstalled = true
+      }
+      self.updateHeadsetCommandEligibility()
+      resolve(true)
+    }
+  }
+
   @objc func scheduleQueuedSynthesis(
     _ resolve: RCTPromiseResolveBlock,
     rejecter reject: RCTPromiseRejectBlock
@@ -187,7 +213,11 @@ class EventEmitter: RCTEventEmitter {
     resolver resolve: @escaping RCTPromiseResolveBlock,
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
-    guard voiceIntegrationsReleased else {
+    guard headsetTriggerReleased && lockScreenHeadsetCaptureReleased else {
+      resolve(false)
+      return
+    }
+    guard !enabled || headsetTriggerEnabled else {
       resolve(false)
       return
     }
@@ -262,17 +292,16 @@ class EventEmitter: RCTEventEmitter {
   }
 
   /// EarPods and compatible headsets map a triple press to one previous/skip-back command.
-  /// We intentionally do not publish fake Now Playing metadata or start silent playback merely to
-  /// become the system media app. iOS therefore delivers this only when it considers the app an
-  /// eligible remote-command target while the app is active.
+  /// We do not publish fake Now Playing metadata or start silent playback. iOS may deliver a
+  /// command only while the app is an eligible target, including the explicitly enabled lock-screen route.
   @objc private func updateHeadsetCommandEligibility() {
     MPRemoteCommandCenter.shared().previousTrackCommand.isEnabled =
-      lockScreenHeadsetCaptureEnabled || UIApplication.shared.applicationState == .active
+      headsetTriggerEnabled && (lockScreenHeadsetCaptureEnabled || UIApplication.shared.applicationState == .active)
   }
 
   private func emitHeadsetCommandIfEligible() {
     let appIsActive = UIApplication.shared.applicationState == .active
-    guard appIsActive || lockScreenHeadsetCaptureEnabled else {
+    guard headsetTriggerEnabled && (appIsActive || lockScreenHeadsetCaptureEnabled) else {
       return
     }
 

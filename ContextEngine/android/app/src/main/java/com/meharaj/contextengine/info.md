@@ -9,7 +9,7 @@ This package contains the React Native Android host classes.
 - `MainApplication.kt`: React Native application setup and package registration.
 - `EventEmitter.kt`: React Native event/guidance bridge and lifecycle owner for the headset MediaSession, widget requests, and lock-screen service state.
 - `EventEmitter` waits for foreground startup before resolving JS start, queues notification Stop until its JS listener registers, and resolves service-stop requests only after `onDestroy` removes the foreground notification (or Android reports no service running).
-- `HeadsetMediaButtonController.kt`, `HeadsetMediaButtonReceiver.kt`: foreground Activity keys, MediaSession transport callbacks, and the manifest media-button receiver route headset controls into `VoiceCaptureRequested`.
+- `HeadsetMediaButtonController.kt`, `HeadsetMediaButtonReceiver.kt`: foreground Activity keys, MediaSession transport callbacks, and the manifest media-button receiver route explicitly opted-in headset controls into `VoiceCaptureRequested`. The native release gate stays off pending physical accessory validation.
 - `AudioInputRouter.kt`: selects wired or Bluetooth headset input during capture, waits for legacy SCO connection, and restores the previous route afterward.
 - `AudioInputRouter.startModernRoute()` uses Android 12/API 31 communication-device APIs and is called only from the matching SDK-guarded branch; Android 11/API 30 and earlier use the legacy SCO path.
 - `QuickCaptureWidgetProvider.kt`, `QuickCaptureWidgetActionReceiver.kt`: responsive home-screen actions and live recording/saved/error states. Record starts/stops the native widget microphone service without opening `MainActivity`.

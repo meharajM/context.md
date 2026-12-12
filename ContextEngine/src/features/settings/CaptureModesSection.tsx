@@ -30,11 +30,12 @@ interface CaptureModesSectionProps {
   liteRtEnabled: boolean;
   manualCaptureEnabled: boolean;
   pushToRecordEnabled: boolean;
+  headsetTriggerEnabled: boolean;
   wakeWordEnabled: boolean;
   lockScreenHeadsetTriggerEnabled: boolean;
   recordingState: RecordingState;
   setCaptureSetting: (
-    key: 'manualCaptureEnabled' | 'pushToRecordEnabled' | 'wakeWordEnabled' | 'lockScreenHeadsetTriggerEnabled' | 'liteRtEnabled',
+    key: 'manualCaptureEnabled' | 'pushToRecordEnabled' | 'headsetTriggerEnabled' | 'wakeWordEnabled' | 'lockScreenHeadsetTriggerEnabled' | 'liteRtEnabled',
     value: boolean,
   ) => void;
 }
@@ -50,6 +51,7 @@ export function CaptureModesSection({
   liteRtEnabled,
   manualCaptureEnabled,
   pushToRecordEnabled,
+  headsetTriggerEnabled,
   wakeWordEnabled,
   lockScreenHeadsetTriggerEnabled,
   recordingState,
@@ -87,20 +89,26 @@ export function CaptureModesSection({
             />
             {RELEASE_CAPABILITIES.headsetTrigger && (
               <>
-                <Text style={styles.helperText}>
-                  On some headsets, use Record in the app or home-screen widget instead.
-                </Text>
+                <View style={styles.separator} />
+                <SwitchRow
+                  label="Use headset to start and stop recording"
+                  description="Triple press a compatible headset button while Thought Notes is open"
+                  value={headsetTriggerEnabled}
+                  onValueChange={val => setCaptureSetting('headsetTriggerEnabled', val)}
+                  disabled={!audioReadiness.transcriptionReady || !pushToRecordEnabled || recordingState !== 'idle' && recordingState !== 'recording'}
+                  testID="switch_headset_trigger"
+                />
                 <View style={styles.separator} />
                 <SwitchRow
                   label="Use headset while device is locked"
                   description="Start a voice note with your headset while the screen is locked"
                   value={lockScreenHeadsetTriggerEnabled}
                   onValueChange={val => setCaptureSetting('lockScreenHeadsetTriggerEnabled', val)}
-                  disabled={!audioReadiness.transcriptionReady || !pushToRecordEnabled || recordingState !== 'idle'}
+                  disabled={!audioReadiness.transcriptionReady || !pushToRecordEnabled || !headsetTriggerEnabled || recordingState !== 'idle'}
                   testID="switch_lockscreen_trigger"
                 />
                 <Text style={styles.helperText}>
-                  Turn this on while Thought Notes is open. Microphone access is needed.
+                  Enable the headset trigger first. Microphone access is needed.
                 </Text>
               </>
             )}

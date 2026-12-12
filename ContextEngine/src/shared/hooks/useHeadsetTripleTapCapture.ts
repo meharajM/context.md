@@ -38,9 +38,10 @@ const announceGuidance = async (message: string) => {
 
 export function useHeadsetTripleTapCapture() {
   useEffect(() => {
-    if (!RELEASE_CAPABILITIES.headsetTrigger) return;
-    if (Platform.OS === 'android') {
-      setHeadsetTriggerEnabled(useAppStore.getState().pushToRecordEnabled).catch(error => {
+    if (RELEASE_CAPABILITIES.headsetTrigger) {
+      useAppStore.getState().hydratePreferences().then(() =>
+        setHeadsetTriggerEnabled(useAppStore.getState().headsetTriggerEnabled),
+      ).catch(error => {
         console.error('Failed to sync headset trigger setting:', error);
       });
     }
@@ -52,6 +53,7 @@ export function useHeadsetTripleTapCapture() {
     const subscription = headsetEventEmitter.addListener(VOICE_CAPTURE_EVENT, async () => {
       const state = useAppStore.getState();
       const recordingState = state.recordingState;
+      if (!state.headsetTriggerEnabled) return;
 
       if (recordingState === 'recording') {
         await state.stopCapture();

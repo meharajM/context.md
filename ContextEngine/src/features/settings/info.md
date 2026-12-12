@@ -21,9 +21,9 @@ The screen uses a compact heading and tighter spacing between groups while prese
 
 ## Current Policy
 
-- Capture settings are runtime-only in Zustand and are not persisted across app restarts. Automatic reminders are persisted separately by the Android scheduler or iOS notification module.
+- Text, Record, and model settings use the versioned local preference file. Headset opt-in is a separate persisted setting, defaults off for upgrades, and is ignored while its release capability is disabled. Lock-screen capture still requires a separate opt-in. Automatic reminders are persisted separately by the Android scheduler or iOS notification module.
 - Wake-word toggle must remain disabled/unavailable until audio readiness reports support.
-- Headset button and lock-screen recording controls remain hidden while the release capability is disabled.
+- Headset button and lock-screen recording controls remain hidden while the release capability is disabled. The foreground headset switch requires voice capture readiness and Push to Record. Lock-screen capture additionally requires the foreground headset switch.
 - Model management uses the local catalog in `SynthesisEngine/models.ts`.
 - Model management compares catalog RAM recommendations with device readiness, marks the best or closest fit, and warns that below-minimum inference may be slow or fail; the user can still install and try the model.
 - A ready installed writing assistant is reported as healthy. Low-memory guidance avoids repeating model name and download size already shown on its card; storage preflight errors retain required/available space while technical download errors stay generic.

@@ -1,12 +1,15 @@
 import RNFS from 'react-native-fs';
 
 import { loadAppPreferences, saveAppPreferences } from '../appPreferences';
+import { RELEASE_CAPABILITIES } from '../releaseCapabilities';
 
 describe('app preferences', () => {
   const files = new Map<string, string>();
+  const originalHeadsetCapability = RELEASE_CAPABILITIES.headsetTrigger;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    RELEASE_CAPABILITIES.headsetTrigger = true;
     files.clear();
     (RNFS.exists as jest.Mock).mockImplementation(async (path: string) => files.has(path));
     (RNFS.readFile as jest.Mock).mockImplementation(async (path: string) => {
@@ -20,12 +23,17 @@ describe('app preferences', () => {
     (RNFS.mkdir as jest.Mock).mockResolvedValue(undefined);
   });
 
+  afterEach(() => {
+    RELEASE_CAPABILITIES.headsetTrigger = originalHeadsetCapability;
+  });
+
   it('saves and reloads assistant and model choices across module use', async () => {
     const saved = {
       liteRtEnabled: false,
       selectedModelId: 'gemma4-e2b-it',
       manualCaptureEnabled: false,
       pushToRecordEnabled: false,
+      headsetTriggerEnabled: false,
     };
     await saveAppPreferences(saved);
 
@@ -45,6 +53,7 @@ describe('app preferences', () => {
       selectedModelId: 'gemma3-1b-it',
       manualCaptureEnabled: true,
       pushToRecordEnabled: true,
+      headsetTriggerEnabled: false,
     });
   });
 
@@ -54,6 +63,7 @@ describe('app preferences', () => {
       selectedModelId: 'gemma3-1b-it',
       manualCaptureEnabled: true,
       pushToRecordEnabled: true,
+      headsetTriggerEnabled: false,
     });
     const interruptedPath = `${RNFS.DocumentDirectoryPath}/setup/preferences-1.json`;
     files.set(interruptedPath, '{partial');
@@ -63,6 +73,7 @@ describe('app preferences', () => {
       selectedModelId: 'gemma3-1b-it',
       manualCaptureEnabled: true,
       pushToRecordEnabled: true,
+      headsetTriggerEnabled: false,
     });
   });
 
@@ -80,8 +91,8 @@ describe('app preferences', () => {
 
   it('serializes concurrent saves and loads the final user choice', async () => {
     await Promise.all([
-      saveAppPreferences({ liteRtEnabled: false, selectedModelId: 'gemma3-1b-it', manualCaptureEnabled: true, pushToRecordEnabled: true }),
-      saveAppPreferences({ liteRtEnabled: true, selectedModelId: 'gemma4-e2b-it', manualCaptureEnabled: true, pushToRecordEnabled: true }),
+      saveAppPreferences({ liteRtEnabled: false, selectedModelId: 'gemma3-1b-it', manualCaptureEnabled: true, pushToRecordEnabled: true, headsetTriggerEnabled: false }),
+      saveAppPreferences({ liteRtEnabled: true, selectedModelId: 'gemma4-e2b-it', manualCaptureEnabled: true, pushToRecordEnabled: true, headsetTriggerEnabled: true }),
     ]);
 
     await expect(loadAppPreferences()).resolves.toEqual({
@@ -89,6 +100,7 @@ describe('app preferences', () => {
       selectedModelId: 'gemma4-e2b-it',
       manualCaptureEnabled: true,
       pushToRecordEnabled: true,
+      headsetTriggerEnabled: true,
     });
   });
 });

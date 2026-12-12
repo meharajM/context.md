@@ -110,6 +110,7 @@ export function AppShell({
     runTranscriptionProbe,
     manualCaptureEnabled,
     pushToRecordEnabled,
+    headsetTriggerEnabled,
     wakeWordEnabled,
     lockScreenHeadsetTriggerEnabled,
     liteRtEnabled,
@@ -675,6 +676,7 @@ export function AppShell({
         liteRtEnabled={liteRtEnabled}
         manualCaptureEnabled={manualCaptureEnabled}
         pushToRecordEnabled={pushToRecordEnabled}
+        headsetTriggerEnabled={headsetTriggerEnabled}
         wakeWordEnabled={wakeWordEnabled}
         lockScreenHeadsetTriggerEnabled={lockScreenHeadsetTriggerEnabled}
         recordingState={recordingState}

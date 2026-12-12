@@ -18,6 +18,9 @@ RCT_EXTERN_METHOD(getPendingSharedContent:(RCTPromiseResolveBlock)resolve
 RCT_EXTERN_METHOD(acknowledgeSharedContent:(NSString *)identifier
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(setHeadsetTriggerEnabled:(BOOL)enabled
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(setLockScreenCaptureEnabled:(BOOL)enabled
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)

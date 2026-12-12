@@ -85,6 +85,7 @@ interface AppState {
   whisperModelError: string | null;
   manualCaptureEnabled: boolean;
   pushToRecordEnabled: boolean;
+  headsetTriggerEnabled: boolean;
   wakeWordEnabled: boolean;
   lockScreenHeadsetTriggerEnabled: boolean;
   liteRtEnabled: boolean;
@@ -130,7 +131,7 @@ interface AppState {
   setStatus: (status: string) => void;
   setAppLifecycleState: (nextState: AppStateStatus) => Promise<void>;
   setCaptureSetting: (
-    key: 'manualCaptureEnabled' | 'pushToRecordEnabled' | 'wakeWordEnabled' | 'lockScreenHeadsetTriggerEnabled' | 'liteRtEnabled',
+    key: 'manualCaptureEnabled' | 'pushToRecordEnabled' | 'headsetTriggerEnabled' | 'wakeWordEnabled' | 'lockScreenHeadsetTriggerEnabled' | 'liteRtEnabled',
     value: boolean,
   ) => Promise<void>;
   updateQueueSize: () => void;
@@ -591,6 +592,7 @@ export const useAppStore = create<AppState>((set, get) => {
     selectedModelId: get().selectedModelId,
     manualCaptureEnabled: get().manualCaptureEnabled,
     pushToRecordEnabled: get().pushToRecordEnabled,
+    headsetTriggerEnabled: get().headsetTriggerEnabled,
   }).catch(error => {
     console.warn('Could not save assistant preferences:', error);
     set({ status: 'Could not save assistant settings. Your choice may reset after restarting.' });
@@ -620,6 +622,7 @@ export const useAppStore = create<AppState>((set, get) => {
     whisperModelError: null,
     manualCaptureEnabled: true,
     pushToRecordEnabled: RELEASE_CAPABILITIES.voiceCapture,
+    headsetTriggerEnabled: false,
     wakeWordEnabled: false,
     lockScreenHeadsetTriggerEnabled: false,
     liteRtEnabled: true,
@@ -643,6 +646,7 @@ export const useAppStore = create<AppState>((set, get) => {
             ...(!modelPreferenceChanged ? { selectedModelId: saved.selectedModelId } : {}),
             manualCaptureEnabled: saved.manualCaptureEnabled,
             pushToRecordEnabled: saved.pushToRecordEnabled && RELEASE_CAPABILITIES.voiceCapture,
+            headsetTriggerEnabled: saved.headsetTriggerEnabled && RELEASE_CAPABILITIES.headsetTrigger,
           });
         } catch (error) {
           console.warn('Could not load assistant preferences:', error);
@@ -812,11 +816,12 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     setCaptureSetting: async (key, value) => {
-      if (key === 'manualCaptureEnabled' || key === 'pushToRecordEnabled' || key === 'liteRtEnabled') {
+      if (key === 'manualCaptureEnabled' || key === 'pushToRecordEnabled' || key === 'headsetTriggerEnabled' || key === 'liteRtEnabled') {
         await get().hydratePreferences();
       }
       if (
         (key === 'pushToRecordEnabled' && !RELEASE_CAPABILITIES.voiceCapture) ||
+        (key === 'headsetTriggerEnabled' && !RELEASE_CAPABILITIES.headsetTrigger) ||
         (key === 'wakeWordEnabled' && !RELEASE_CAPABILITIES.wakeWord) ||
         (key === 'lockScreenHeadsetTriggerEnabled' && !RELEASE_CAPABILITIES.headsetTrigger)
       ) {
@@ -829,10 +834,21 @@ export const useAppStore = create<AppState>((set, get) => {
         SynthesisService.configure({ liteRtEnabled: value, modelConfig: toLiteRtModelConfig(get().models.find(model => model.id === get().selectedModelId) ?? defaultModel) });
       }
 
-      if (key === 'pushToRecordEnabled') {
-        setHeadsetTriggerEnabled(value).catch(error => {
+      if (key === 'headsetTriggerEnabled') {
+        if (value && (!get().pushToRecordEnabled || !get().audioReadiness.transcriptionReady)) {
+          set({ headsetTriggerEnabled: false, status: 'Set up voice recording before enabling the headset trigger' });
+          return;
+        }
+        try {
+          await setHeadsetTriggerEnabled(value);
+        } catch (error) {
           console.error('Failed to sync headset trigger setting:', error);
-        });
+          set({ headsetTriggerEnabled: false, status: 'Could not enable the headset trigger' });
+          return;
+        }
+        if (!value && get().lockScreenHeadsetTriggerEnabled) {
+          set({ lockScreenHeadsetTriggerEnabled: false });
+        }
       }
 
       if (key === 'lockScreenHeadsetTriggerEnabled') {
@@ -851,6 +867,14 @@ export const useAppStore = create<AppState>((set, get) => {
           set({
             lockScreenHeadsetTriggerEnabled: false,
             status: 'Enable Push to Record first to use lock-screen capture',
+          });
+          return;
+        }
+
+        if (!get().headsetTriggerEnabled) {
+          set({
+            lockScreenHeadsetTriggerEnabled: false,
+            status: 'Enable the headset trigger first',
           });
           return;
         }
@@ -889,6 +913,13 @@ export const useAppStore = create<AppState>((set, get) => {
           }
         })();
         return;
+      }
+
+      if (key === 'pushToRecordEnabled' && !value && get().headsetTriggerEnabled) {
+        setHeadsetTriggerEnabled(false).catch(error => {
+          console.error('Failed to disable headset trigger after turning off voice capture:', error);
+        });
+        set({ headsetTriggerEnabled: false });
       }
 
       if (key === 'wakeWordEnabled') {
@@ -934,7 +965,7 @@ export const useAppStore = create<AppState>((set, get) => {
       };
       syncSynthesisQueueGate(nextState);
       set({ [key]: value });
-      if (key === 'liteRtEnabled' || key === 'manualCaptureEnabled' || key === 'pushToRecordEnabled') {
+      if (key === 'liteRtEnabled' || key === 'manualCaptureEnabled' || key === 'pushToRecordEnabled' || key === 'headsetTriggerEnabled') {
         await persistPreferences();
       }
     },

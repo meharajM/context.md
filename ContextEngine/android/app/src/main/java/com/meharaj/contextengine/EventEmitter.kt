@@ -153,16 +153,24 @@ class EventEmitter(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun setHeadsetTriggerEnabled(enabled: Boolean) {
-        if (!VOICE_INTEGRATIONS_RELEASED || !HEADSET_TRIGGER_RELEASED) return
+    fun setHeadsetTriggerEnabled(enabled: Boolean, promise: Promise) {
+        if (!VOICE_INTEGRATIONS_RELEASED || !HEADSET_TRIGGER_RELEASED) {
+            promise.resolve(false)
+            return
+        }
         headsetTriggerEnabled = enabled
+        if (!enabled && lockScreenCaptureEnabled) {
+            lockScreenCaptureEnabled = false
+            LockScreenCaptureService.stop(reactContext)
+        }
         headsetMediaButtonController.setTriggerEnabled(enabled)
         syncHeadsetControllerState()
+        promise.resolve(true)
     }
 
     @ReactMethod
     fun setLockScreenCaptureEnabled(enabled: Boolean, promise: Promise) {
-        if (!VOICE_INTEGRATIONS_RELEASED || !LOCK_SCREEN_CAPTURE_RELEASED) {
+        if (!VOICE_INTEGRATIONS_RELEASED || !LOCK_SCREEN_CAPTURE_RELEASED || (enabled && !headsetTriggerEnabled)) {
             promise.resolve(false)
             return
         }

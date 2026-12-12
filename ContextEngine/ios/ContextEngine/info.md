@@ -46,7 +46,7 @@ Malformed clarification flags or clarification data without a flag return raw fa
 - Rejections include model path, backend, max token count, and LiteRT state to support simulator crash triage.
 - GPU LiteRT-LM is rejected on iOS Simulator for the current release gate; CPU remains the supported simulator backend.
 - `EventEmitter` forwards assistant shortcut payloads to JS through the `AssistantCaptureRequested` event.
-- A prototype maps the system `previousTrackCommand` produced by a compatible triple press to `HeadsetTripleTapRequested`; the runtime headset trigger remains disabled by the release capability gate.
+- A compatible `previousTrackCommand` gesture emits `VoiceCaptureRequested`, matching Android and the shared JS hook. The native bridge only registers its media-command listener after explicit headset opt-in; the release capability and native release gate remain off pending physical validation.
 - The app does not publish fake Now Playing metadata or start silent playback. The microphone/background-audio permission supports only a user-started recording continuing when the app backgrounds.
 - `EventEmitter` exposes `announceGuidance(text)` for brief spoken readiness feedback from JS trigger flows.
 - `BGProcessingTask` retries eligible Inbox synthesis when iOS grants idle runtime; the OS may defer or expire work, so Inbox and launch/foreground requeue remain the recovery path. Background model downloads use RNFS URLSession callbacks forwarded by AppDelegate.
