@@ -12,6 +12,7 @@ Human-readable companion files:
 - `info.md` files for directory-level architecture notes
 
 Voice-import implementation (2026-12-12): analyzed previews reuse a stable note ID on retry. Native iOS/Android picker copies stream with a 100 MB cap, remove partial copies on failure, and support cleanup confined to the staging directory. Accepted imports retain transcript/source kind without a temporary audio path. Focused JS/Android tests, typecheck, and Swift syntax parsing pass. Voice import remains release-gated pending physical format verification and a full iOS build.
+Wake-word store handoff (2026-12-12): a separate `wakeWordEnabled` opt-in can start the shared capture/Inbox recovery path independently of Push to Record after the release gate is enabled. Declined, busy, or unavailable triggers return false before promotion so AudioEngine can clean its pending stream. Focused tests pass 24/24; full regression passes 51 suites/548 tests. The release gate remains off pending physical validation.
 
 ## Current Phase
 

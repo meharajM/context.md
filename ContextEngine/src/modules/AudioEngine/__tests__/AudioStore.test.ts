@@ -24,7 +24,10 @@ jest.mock('../../../modules/ContextManager', () => ({
   },
 }));
 
-import { requestAudioPermissions } from '../../../shared/utils/permissions';
+import {
+  requestAudioPermissions,
+  requestRecordingNotificationPermission,
+} from '../../../shared/utils/permissions';
 import { Platform } from 'react-native';
 import { useAppStore } from '../../../core/store';
 import { ContextManager } from '../../../modules/ContextManager';
@@ -150,6 +153,95 @@ describe('audio capture store gating', () => {
     expect(useAppStore.getState().status).toBe('Listening...');
   });
 
+  it('starts wake-word capture through the normal store path with its own opt-in', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true, wakeWordReady: true },
+      pushToRecordEnabled: false,
+      wakeWordEnabled: true,
+      appIsActive: true,
+    });
+    stopRecordingSpy.mockResolvedValueOnce({ text: 'wake word note saved', confidence: 1 });
+
+    const started = await useAppStore.getState().startCapture({ trigger: 'wakeWord' });
+
+    expect(started).toBe(true);
+    expect(startRecordingSpy).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().recordingState).toBe('recording');
+    expect(useAppStore.getState().isRecording).toBe(true);
+
+    await useAppStore.getState().stopCapture();
+
+    expect(ContextManager.appendThought).toHaveBeenCalledWith('Inbox', 'wake word note saved', expect.objectContaining({
+      sourceKind: 'voice',
+      sourceTranscript: 'wake word note saved',
+    }));
+  });
+
+  it('declines wake-word capture when its explicit opt-in is off', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true, wakeWordReady: true },
+      pushToRecordEnabled: false,
+      wakeWordEnabled: false,
+    });
+
+    const started = await useAppStore.getState().startCapture({ trigger: 'wakeWord' });
+
+    expect(started).toBe(false);
+    expect(requestAudioPermissions).not.toHaveBeenCalled();
+    expect(startRecordingSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().recordingState).toBe('idle');
+  });
+
+  it('declines a pending wake capture if the opt-in is turned off during permission handling', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true, wakeWordReady: true },
+      pushToRecordEnabled: false,
+      wakeWordEnabled: true,
+    });
+    (requestAudioPermissions as jest.Mock).mockImplementationOnce(async () => {
+      useAppStore.setState({ wakeWordEnabled: false });
+      return true;
+    });
+
+    const started = await useAppStore.getState().startCapture({ trigger: 'wakeWord' });
+
+    expect(started).toBe(false);
+    expect(startRecordingSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().recordingState).toBe('idle');
+  });
+
+  it('declines a pending wake capture if the opt-in is turned off during notification handling', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true, wakeWordReady: true },
+      pushToRecordEnabled: false,
+      wakeWordEnabled: true,
+    });
+    (requestRecordingNotificationPermission as jest.Mock).mockImplementationOnce(async () => {
+      useAppStore.setState({ wakeWordEnabled: false });
+      return true;
+    });
+
+    const started = await useAppStore.getState().startCapture({ trigger: 'wakeWord' });
+
+    expect(started).toBe(false);
+    expect(startRecordingSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().recordingState).toBe('idle');
+  });
+
+  it('keeps push-to-record capture gated when only wake-word capture is opted in', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true, wakeWordReady: true },
+      pushToRecordEnabled: false,
+      wakeWordEnabled: true,
+    });
+
+    const started = await useAppStore.getState().startCapture();
+
+    expect(started).toBe(false);
+    expect(startRecordingSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().status).toBe('Recording unavailable');
+  });
+
   it('captures start failures as an error state', async () => {
     useAppStore.setState({
       audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true },
@@ -161,6 +253,37 @@ describe('audio capture store gating', () => {
     expect(useAppStore.getState().recordingState).toBe('error');
     expect(useAppStore.getState().isRecording).toBe(false);
     expect(useAppStore.getState().status).toBe('Mic Error: native start failed');
+  });
+
+  it('returns false when wake-word capture cannot be promoted', async () => {
+    useAppStore.setState({
+      audioReadiness: { ...EMPTY_AUDIO_READINESS, transcriptionReady: true, wakeWordReady: true },
+      pushToRecordEnabled: false,
+      wakeWordEnabled: true,
+    });
+    startRecordingSpy.mockRejectedValueOnce(new Error('native promotion failed'));
+
+    const started = await useAppStore.getState().startCapture({ trigger: 'wakeWord' });
+
+    expect(started).toBe(false);
+    expect(useAppStore.getState().recordingState).toBe('error');
+    expect(useAppStore.getState().isRecording).toBe(false);
+  });
+
+  it('returns false when wake-word audio readiness cannot be initialized', async () => {
+    useAppStore.setState({
+      audioReadiness: EMPTY_AUDIO_READINESS,
+      pushToRecordEnabled: false,
+      wakeWordEnabled: true,
+    });
+    initializeModelsSpy.mockRejectedValueOnce(new Error('native audio unavailable'));
+
+    const started = await useAppStore.getState().startCapture({ trigger: 'wakeWord' });
+
+    expect(started).toBe(false);
+    expect(startRecordingSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().recordingState).toBe('idle');
+    expect(useAppStore.getState().status).toBe('Recording unavailable');
   });
 
   it('stops capture, persists the transcript, and returns to idle', async () => {

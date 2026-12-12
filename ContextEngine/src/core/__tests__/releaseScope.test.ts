@@ -98,6 +98,21 @@ describe('platform release runtime boundary', () => {
     }
   });
 
+  it('declines wake-triggered capture while the wake-word release gate is off', async () => {
+    useAppStore.setState({
+      wakeWordEnabled: true,
+      appIsActive: true,
+      recordingState: 'idle',
+      audioReadiness: { transcriptionReady: true, wakeWordReady: true, missingModels: [], errors: [] },
+    });
+
+    await expect(useAppStore.getState().startCapture({ trigger: 'wakeWord' })).resolves.toBe(false);
+
+    expect(mockPermission).not.toHaveBeenCalled();
+    expect(mockStartRecording).not.toHaveBeenCalled();
+    expect(useAppStore.getState().recordingState).toBe('idle');
+  });
+
   it('rejects voice import before transcription or queueing', async () => {
     await expect(useAppStore.getState().analyzeImportDraft({ sourceKind: 'voice', voiceFile: '/tmp/note.wav' }))
       .rejects.toThrow('Voice import is planned for a future release');

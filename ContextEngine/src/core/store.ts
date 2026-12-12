@@ -116,7 +116,7 @@ interface AppState {
   retranscribeRetainedAudioFromNote: (note: UnsynthesizedNoteReference, options?: { queueSynthesis?: boolean }) => Promise<boolean>;
   retryRetainedInboxAudio: (options?: { queueSynthesis?: boolean }) => Promise<{ recovered: number; hasMore: boolean }>;
   deleteUnsynthesizedNote: (note: UnsynthesizedNoteReference) => Promise<boolean>;
-  startCapture: () => Promise<void>;
+  startCapture: (options?: { trigger?: 'wakeWord' }) => Promise<void | boolean>;
   stopCapture: () => Promise<TranscriptionResult | void>;
   runTranscriptionProbe: () => Promise<void>;
   downloadWhisperModel: (waitForActive?: boolean, userInitiated?: boolean) => Promise<void>;
@@ -805,14 +805,9 @@ export const useAppStore = create<AppState>((set, get) => {
       const state = get();
 
       if (state.wakeWordEnabled && state.audioReadiness.wakeWordReady && state.recordingState === 'idle') {
-        await audioEngine.startWakeWordDetection(async () => {
-          if (get().recordingState !== 'idle') {
-            return;
-          }
-
-          set({ status: 'Wake word detected' });
-          await get().startCapture();
-        });
+        await audioEngine.startWakeWordDetection(() =>
+          get().startCapture({ trigger: 'wakeWord' }),
+        );
       }
     },
 
@@ -938,14 +933,9 @@ export const useAppStore = create<AppState>((set, get) => {
             console.error('Failed to stop wake-word detection:', error);
           });
         } else if (get().appIsActive && get().recordingState === 'idle') {
-          audioEngine.startWakeWordDetection(async () => {
-            if (get().recordingState !== 'idle') {
-              return;
-            }
-
-            set({ status: 'Wake word detected' });
-            await get().startCapture();
-          }).catch(error => {
+          audioEngine.startWakeWordDetection(() =>
+            get().startCapture({ trigger: 'wakeWord' }),
+          ).catch(error => {
             console.error('Failed to start wake-word detection:', error);
           });
         }
@@ -2068,22 +2058,39 @@ export const useAppStore = create<AppState>((set, get) => {
       return true;
     },
 
-    startCapture: async () => {
-      if (!RELEASE_CAPABILITIES.voiceCapture) return;
+    startCapture: async options => {
+      const wakeWordTriggered = options?.trigger === 'wakeWord';
+      if (!RELEASE_CAPABILITIES.voiceCapture || (wakeWordTriggered && !RELEASE_CAPABILITIES.wakeWord)) {
+        return false;
+      }
+      if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
+        return false;
+      }
       let latestReadiness = get().audioReadiness;
       if (!latestReadiness.transcriptionReady) {
-        latestReadiness = await audioEngine.initializeModels();
-        set({ audioReadiness: latestReadiness });
+        try {
+          latestReadiness = await audioEngine.initializeModels();
+          set({ audioReadiness: latestReadiness });
+        } catch (error) {
+          if (!wakeWordTriggered) throw error;
+          console.warn('[Capture] Wake-word capture declined because audio is unavailable:', error);
+          set({ status: 'Recording unavailable' });
+          return false;
+        }
       }
 
-      if (!latestReadiness.transcriptionReady || !get().pushToRecordEnabled) {
+      if (
+        !latestReadiness.transcriptionReady ||
+        (wakeWordTriggered && !latestReadiness.wakeWordReady) ||
+        (!wakeWordTriggered && !get().pushToRecordEnabled)
+      ) {
         set({ status: 'Recording unavailable' });
-        return;
+        return false;
       }
 
       const recordingState = get().recordingState;
       if (recordingState !== 'idle' && recordingState !== 'error') {
-        return;
+        return false;
       }
       if (recordingState === 'error') {
         set(recordingStatePatch('idle', 'Capture Ready'));
@@ -2095,22 +2102,34 @@ export const useAppStore = create<AppState>((set, get) => {
         const hasPermission = await requestAudioPermissions();
         if (!hasPermission) {
           set(recordingStatePatch('idle', 'Microphone access needed'));
-          return;
+          return false;
+        }
+
+        // A foreground wake-word opt-in may be disabled while a permission prompt is open.
+        // Refuse before promoting the pending audio stream if that happens.
+        if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
+          set(recordingStatePatch('idle', 'Capture Ready'));
+          return false;
         }
 
         const notificationPermission = await requestRecordingNotificationPermission();
+        if (wakeWordTriggered && (!get().wakeWordEnabled || !get().appIsActive)) {
+          set(recordingStatePatch('idle', 'Capture Ready'));
+          return false;
+        }
         await audioEngine.startRecording(() => {
           // Terminal stream failures use the same stop/retention path as every Stop surface.
           if (get().recordingState === 'starting') set(recordingStatePatch('recording', 'Stopping failed microphone...'));
           void get().stopCapture();
         });
-        if (get().recordingState !== 'starting') return;
+        if (get().recordingState !== 'starting') return get().recordingState === 'recording';
         const inputLabel = audioEngine.getCaptureInputLabel?.();
         const listeningStatus = inputLabel ? `Listening with ${inputLabel}` : 'Listening...';
         set(recordingStatePatch(
           'recording',
           notificationPermission ? listeningStatus : `${listeningStatus} · stop from app`,
         ));
+        return true;
       } catch (error) {
         const errorObj = error as any;
         console.error('Failed to start recording details:', {
@@ -2121,6 +2140,7 @@ export const useAppStore = create<AppState>((set, get) => {
         });
         const message = errorObj?.message || String(error);
         set(recordingStatePatch('error', message ? `Mic Error: ${message}` : 'Mic Error'));
+        return false;
       }
     },
 
