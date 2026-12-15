@@ -2,6 +2,16 @@
 
 These instructions apply to the `ContextEngine` project. Follow them before and after every coding change.
 
+## Graphify-First Exploration
+
+Before any code question, source scan, call/data-flow trace, architecture review, debugging, planning, or implementation, consult the Graphify index for the relevant scope before opening many files or running broad searches.
+
+- Use `graphify query "<question>"` for a broad question, `graphify path "<start>" "<end>"` to trace a relationship, and `graphify explain "<node>"` for one concept.
+- `graphify-out/` is the project-wide index; check its `GRAPH_REPORT.md` corpus and freshness sections before relying on it. `src/graphify-out/` is the focused source index and covers only `src/`, not native code or project-level docs.
+- Compare the report's build commit with `git rev-parse HEAD` and account for uncommitted changes. If the index is stale or misses the task's scope, run Graphify's incremental update for that scope (`graphify <scope> --update`); build only the smallest missing scope when no index exists. Follow Graphify's large-corpus narrowing flow.
+- Use graph results to choose files and trace likely relationships, then verify current source, tests, and required project docs before making claims or edits. Treat inferred edges as leads, not facts; the graph is a navigation index, not implementation truth.
+- After changes that affect indexed code relationships, incrementally update the affected graph so later agents have a current map. When a task reveals stable reusable guidance missing here, graph it if needed and add only the concise rule or pointer future agents need; keep generated node/edge inventories in Graphify outputs rather than duplicating them here.
+
 ## Required Reading Before Changes
 
 1. Read `project-architecture.md` first for the compact full-project architecture and user-flow map.
