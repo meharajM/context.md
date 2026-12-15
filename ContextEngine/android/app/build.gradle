@@ -211,11 +211,18 @@ tasks.register("verifyShortcutTargetConfig") {
     def shortcutFile = file(isolatedBuild
         ? "src/isolatedE2E/res/xml/shortcuts.xml"
         : "src/main/res/xml/shortcuts.xml")
+    def isolatedShortcutResDir = file("src/isolatedE2E/res").canonicalFile
+    def debugResourceDirs = android.sourceSets.getByName("debug").res.srcDirs.collect { it.canonicalFile }
     inputs.file(shortcutFile)
     inputs.files(fileTree("src") { include "**/AndroidManifest.xml" })
     inputs.property("isolatedE2E", isolatedBuild)
 
     doLast {
+        if (isolatedBuild && !debugResourceDirs.contains(isolatedShortcutResDir)) {
+            throw new GradleException(
+                "${isolatedShortcutResDir} must be registered in the Debug resource source set; found ${debugResourceDirs}")
+        }
+
         def expectedPackage = isolatedBuild
             ? "com.meharaj.contextengine.e2e"
             : "com.meharaj.contextengine"
