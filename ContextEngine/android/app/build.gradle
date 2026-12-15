@@ -222,6 +222,10 @@ tasks.register("verifyShortcutTargetConfig") {
             throw new GradleException(
                 "${isolatedShortcutResDir} must be registered in the Debug resource source set; found ${debugResourceDirs}")
         }
+        if (!isolatedBuild && debugResourceDirs.contains(isolatedShortcutResDir)) {
+            throw new GradleException(
+                "${isolatedShortcutResDir} must not be registered in normal Debug; found ${debugResourceDirs}")
+        }
 
         def expectedPackage = isolatedBuild
             ? "com.meharaj.contextengine.e2e"
