@@ -110,6 +110,11 @@ android {
     }
     sourceSets {
         main.assets.srcDir(layout.buildDirectory.dir("generated/assets"))
+        if (project.hasProperty("isolatedE2E")) {
+            // Assistant intents inside shortcuts.xml need literal package names.
+            // Override only the debug resource for the isolated application id.
+            debug.res.srcDir("src/isolatedE2E/res")
+        }
     }
     signingConfigs {
         debug {
@@ -201,8 +206,51 @@ tasks.register("prepareWakeWordModel", Exec) {
     commandLine("sh", file("../../scripts/prepare-wake-word-model.sh").absolutePath,
         wakeWordAssets.get().asFile.absolutePath)
 }
+tasks.register("verifyShortcutTargetConfig") {
+    def isolatedBuild = project.hasProperty("isolatedE2E")
+    def shortcutFile = file(isolatedBuild
+        ? "src/isolatedE2E/res/xml/shortcuts.xml"
+        : "src/main/res/xml/shortcuts.xml")
+    inputs.file(shortcutFile)
+    inputs.files(fileTree("src") { include "**/AndroidManifest.xml" })
+    inputs.property("isolatedE2E", isolatedBuild)
+
+    doLast {
+        def expectedPackage = isolatedBuild
+            ? "com.meharaj.contextengine.e2e"
+            : "com.meharaj.contextengine"
+        if (!shortcutFile.isFile()) {
+            throw new GradleException("Missing shortcut configuration: ${shortcutFile}")
+        }
+
+        def shortcutXml = shortcutFile.getText("UTF-8")
+        def targetPackages = (shortcutXml =~ /android:targetPackage="([^"]+)"/).collect { it[1] }
+        def targetClasses = (shortcutXml =~ /android:targetClass="([^"]+)"/).collect { it[1] }
+        def expectedClass = "com.meharaj.contextengine.MainActivity"
+        if (targetPackages.size() != 3 || targetPackages.any { it != expectedPackage }) {
+            throw new GradleException(
+                "${shortcutFile} must target ${expectedPackage} for all three assistant/shortcut intents; found ${targetPackages}")
+        }
+        if (targetClasses.size() != 3 || targetClasses.any { it != expectedClass }) {
+            throw new GradleException(
+                "${shortcutFile} must target ${expectedClass} for all three assistant/shortcut intents; found ${targetClasses}")
+        }
+
+        def mainManifest = file("src/main/AndroidManifest.xml").getText("UTF-8")
+        def debugManifest = file("src/debug/AndroidManifest.xml").getText("UTF-8")
+        def releaseManifest = file("src/release/AndroidManifest.xml")
+        if (mainManifest.contains("android.app.shortcuts") ||
+            (releaseManifest.isFile() && releaseManifest.getText("UTF-8").contains("android.app.shortcuts"))) {
+            throw new GradleException("Assistant shortcut discovery must remain unregistered in Release manifests")
+        }
+        if (!debugManifest.contains("android.app.shortcuts")) {
+            throw new GradleException("Debug manifest must register the assistant shortcut resource")
+        }
+    }
+}
+
 tasks.named("preBuild").configure {
-    dependsOn("prepareWakeWordModel")
+    dependsOn("prepareWakeWordModel", "verifyShortcutTargetConfig")
 }
 
 // Release builds are large because they contain native ML runtimes. This

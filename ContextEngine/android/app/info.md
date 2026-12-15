@@ -28,7 +28,7 @@ Automatic reminders have a separate opt-in, reminder-only WorkManager request af
 
 The source manifest keeps Internet access and microphone/foreground-microphone permissions for Android headset capture. It explicitly removes legacy external-storage permissions contributed by `react-native-fs`, marks microphone hardware optional so text capture remains available, disables backup, and delegates Android 12+ cloud/device-transfer exclusions to `res/xml/data_extraction_rules.xml`.
 
-The debug E2E build sets `AndroidJUnitRunner`, selects Detox's `full` test flavor, and builds `app-debug-androidTest.apk` alongside the app APK. The Detox Android artifact is scoped to `androidTestImplementation` only.
+The debug E2E build sets `AndroidJUnitRunner`, selects Detox's `full` test flavor, and builds `app-debug-androidTest.apk` alongside the app APK. The Detox Android artifact is scoped to `androidTestImplementation` only. The isolated `-PisolatedE2E` build overlays `src/isolatedE2E/res/xml/shortcuts.xml` so Assistant/App Actions and the launcher shortcut target the `.e2e` application id; normal Debug retains the production package target. Only the Debug manifest registers shortcut discovery, and `verifyShortcutTargetConfig` checks all three intents and the manifest gate on every build.
 
 `./gradlew app:cleanReleaseArtifacts` removes only generated release-variant outputs/native intermediates after local archive checks, preserving debug and AndroidTest artifacts on disk-constrained development machines.
 

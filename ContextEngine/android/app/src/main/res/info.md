@@ -11,6 +11,6 @@ Android XML resources.
 - `values/attrs.xml`, day/night theme colors, and app styles: system-aware semantic colors exposed to React Native through theme attributes, with matching light/dark status and navigation bar icon contrast.
 - `drawable/rn_edit_text_material.xml`: React Native edit text drawable resource.
 - `xml/data_extraction_rules.xml`: denies cloud backup and device transfer for every credential- and device-protected app storage domain.
-- `xml/shortcuts.xml`: retained Assistant/App Actions capture and launcher shortcut definitions. The production manifest does not register them until physical assistant invocation is verified.
+- `xml/shortcuts.xml`: retained Assistant/App Actions capture and launcher shortcut definitions for the normal application id. The isolated `-PisolatedE2E` Debug build overlays the same resource name from `src/isolatedE2E/res/xml` with `.e2e` package targets. Only the Debug manifest registers shortcut discovery.
 
 These resources support native Android hosting, not the main React Native UI design system.
